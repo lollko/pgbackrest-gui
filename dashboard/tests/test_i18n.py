@@ -261,6 +261,14 @@ def test_zabbix_template_is_english():
     assert [ln for ln in src.splitlines() if SK.search(ln)] == []
 
 
+def test_zabbix_template_null_is_discarded():
+    # JAVASCRIPT nepodporuje error_handler: Zabbix ho pri importe zahodí a položka je „Not supported“
+    src = read(APP_DIR, '..', '..', 'zabbix', 'pgbackrest_dashboard_template.yaml')
+    steps = re.split(r'\n\s*- type: ', src)
+    assert not [s for s in steps if s.startswith('JAVASCRIPT') and 'error_handler' in s.split('master_item')[0]]
+    assert 'NOT_MATCHES_REGEX' in src
+
+
 def test_zabbix_messages_follow_ui_lang(client, monkeypatch):
     import auth
     import routes_zabbix as rz

@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.2.1 — Zabbix items without data
+
+**2026-12-28** — FIX
+
+- **FIX** — Zabbix items that have no value yet (AD without LDAP, a stanza
+  without a backup) no longer turn "Not supported".
+- **FIX** — the guide explains restore error `[038]` right after stopping
+  PostgreSQL on Debian and Ubuntu.
+
+Reimport the template after upgrading. Items that are already "Not supported"
+stay so until they get their first value.
+
 ## v1.2.0 — English Zabbix template
 
 **2026-12-28** — FEATURE, FIX

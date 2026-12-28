@@ -145,9 +145,9 @@ zabbix_export:
             - type: JSONPATH
               parameters:
                 - '$.repo_disk_percent'
-            - type: JAVASCRIPT
+            - type: NOT_MATCHES_REGEX
               parameters:
-                - 'if (value === "null") { throw "null"; } return value;'
+                - ^null$
               error_handler: DISCARD_VALUE
           master_item:
             key: pgbr.raw.json
@@ -180,9 +180,9 @@ zabbix_export:
             - type: JSONPATH
               parameters:
                 - '$.repo_disk_free_gb'
-            - type: JAVASCRIPT
+            - type: NOT_MATCHES_REGEX
               parameters:
-                - 'if (value === "null") { throw "null"; } return value;'
+                - ^null$
               error_handler: DISCARD_VALUE
           master_item:
             key: pgbr.raw.json
@@ -202,9 +202,9 @@ zabbix_export:
             - type: JSONPATH
               parameters:
                 - '$.repo_disk_days_left'
-            - type: JAVASCRIPT
+            - type: NOT_MATCHES_REGEX
               parameters:
-                - 'if (value === "null") { throw "null"; } return value;'
+                - ^null$
               error_handler: DISCARD_VALUE
           master_item:
             key: pgbr.raw.json
@@ -259,9 +259,9 @@ zabbix_export:
             - type: JSONPATH
               parameters:
                 - '$.scheduler_heartbeat_age_s'
-            - type: JAVASCRIPT
+            - type: NOT_MATCHES_REGEX
               parameters:
-                - 'if (value === "null") { throw "null"; } return value;'
+                - ^null$
               error_handler: DISCARD_VALUE
           master_item:
             key: pgbr.raw.json
@@ -325,9 +325,9 @@ zabbix_export:
             - type: JSONPATH
               parameters:
                 - '$.data_backup_age_h'
-            - type: JAVASCRIPT
+            - type: NOT_MATCHES_REGEX
               parameters:
-                - 'if (value === "null") { throw "null"; } return value;'
+                - ^null$
               error_handler: DISCARD_VALUE
           master_item:
             key: pgbr.raw.json
@@ -375,9 +375,9 @@ zabbix_export:
             - type: JSONPATH
               parameters:
                 - '$.ldap_ok'
-            - type: JAVASCRIPT
+            - type: NOT_MATCHES_REGEX
               parameters:
-                - 'if (value === "null") { throw "null"; } return value;'
+                - ^null$
               error_handler: DISCARD_VALUE
           master_item:
             key: pgbr.raw.json
@@ -424,9 +424,9 @@ zabbix_export:
             - type: JSONPATH
               parameters:
                 - '$.ldap_cert_days_left'
-            - type: JAVASCRIPT
+            - type: NOT_MATCHES_REGEX
               parameters:
-                - 'if (value === "null") { throw "null"; } return value;'
+                - ^null$
               error_handler: DISCARD_VALUE
           master_item:
             key: pgbr.raw.json
@@ -520,9 +520,9 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.stanzas[''{#PBR_STANZA}''].version_checked_age_s'
-                - type: JAVASCRIPT
+                - type: NOT_MATCHES_REGEX
                   parameters:
-                    - 'if (value === "null") { throw "null"; } return value;'
+                    - ^null$
                   error_handler: DISCARD_VALUE
               master_item:
                 key: pgbr.raw.json
@@ -607,9 +607,9 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.stanzas[''{#PBR_STANZA}''].version_ok'
-                - type: JAVASCRIPT
+                - type: NOT_MATCHES_REGEX
                   parameters:
-                    - 'if (value === "null") { throw "null"; } return value;'
+                    - ^null$
                   error_handler: DISCARD_VALUE
               master_item:
                 key: pgbr.raw.json
@@ -678,9 +678,9 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.stanzas[''{#PBR_STANZA}''].last_backup_age_h'
-                - type: JAVASCRIPT
+                - type: NOT_MATCHES_REGEX
                   parameters:
-                    - 'if (value === "null") { throw "null"; } return value;'
+                    - ^null$
                   error_handler: DISCARD_VALUE
               master_item:
                 key: pgbr.raw.json
@@ -713,9 +713,9 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.stanzas[''{#PBR_STANZA}''].last_full_age_h'
-                - type: JAVASCRIPT
+                - type: NOT_MATCHES_REGEX
                   parameters:
-                    - 'if (value === "null") { throw "null"; } return value;'
+                    - ^null$
                   error_handler: DISCARD_VALUE
               master_item:
                 key: pgbr.raw.json
@@ -946,9 +946,9 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.stanzas[''{#PBR_STANZA}''].wal_last_archive_age_s'
-                - type: JAVASCRIPT
+                - type: NOT_MATCHES_REGEX
                   parameters:
-                    - 'if (value === "null") { throw "null"; } return value;'
+                    - ^null$
                   error_handler: DISCARD_VALUE
               master_item:
                 key: pgbr.raw.json
@@ -1011,9 +1011,9 @@ zabbix_export:
                 - type: JSONPATH
                   parameters:
                     - '$.stanzas[''{#PBR_STANZA}''].verify_age_h'
-                - type: JAVASCRIPT
+                - type: NOT_MATCHES_REGEX
                   parameters:
-                    - 'if (value === "null") { throw "null"; } return value;'
+                    - ^null$
                   error_handler: DISCARD_VALUE
               master_item:
                 key: pgbr.raw.json

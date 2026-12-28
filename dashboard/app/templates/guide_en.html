@@ -48,6 +48,7 @@
                 <div class="mb-2">
                     <span class="small text-muted d-block mb-1"><strong>Step 1:</strong> Stop PostgreSQL on the DB server:</span>
                     <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl stop postgresql</code></pre>
+                    <span class="small text-muted d-block mt-1">On Debian and Ubuntu the command returns before the database has stopped. If the restore ends with error <code>[038]</code>, wait a few seconds and run it again.</span>
                 </div>
 
                 <div class="mb-2">
@@ -130,6 +131,7 @@ sudo -u postgres grep -Eq "^\s*archive_mode\s*=\s*'?off" "$PGDATA/postgresql.aut
                 <div class="mb-2">
                     <span class="small text-muted d-block mb-1"><strong>Step 1:</strong> Stop PostgreSQL on the DB server:</span>
                     <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl stop postgresql</code></pre>
+                    <span class="small text-muted d-block mt-1">On Debian and Ubuntu the command returns before the database has stopped. If the restore ends with error <code>[038]</code>, wait a few seconds and run it again.</span>
                 </div>
 
                 <div class="mb-2">

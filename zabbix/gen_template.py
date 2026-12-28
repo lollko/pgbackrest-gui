@@ -33,10 +33,12 @@ def block(text, indent):
 
 
 def null_discard(ind):
-    """null z JSON (napr. ešte žiadna záloha) -> hodnotu zahodiť, nie 'unsupported'."""
+    """null z JSON (napr. ešte žiadna záloha) -> hodnotu zahodiť, nie 'unsupported'.
+
+    Nie JAVASCRIPT: ten error_handler nepodporuje a Zabbix ho pri importe ticho zahodí."""
     i = ' ' * ind
-    return (f"{i}- type: JAVASCRIPT\n{i}  parameters:\n"
-            f"{i}    - 'if (value === \"null\") {{ throw \"null\"; }} return value;'\n"
+    return (f"{i}- type: NOT_MATCHES_REGEX\n{i}  parameters:\n"
+            f"{i}    - ^null$\n"
             f"{i}  error_handler: DISCARD_VALUE")
 
 
