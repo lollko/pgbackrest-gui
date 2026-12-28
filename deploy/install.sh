@@ -116,4 +116,5 @@ for _ in $(seq 1 30); do
     sleep 1
 done
 systemctl status "$UNIT" --no-pager -n 30 || true
+tail -n 40 /var/log/pgbrdashboard/error.log 2>/dev/null || true
 die "the service did not answer at $HEALTH_URL"

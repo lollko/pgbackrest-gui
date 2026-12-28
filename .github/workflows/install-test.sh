@@ -9,11 +9,16 @@ URL=http://127.0.0.1:8080
 W=$(mktemp -d); chmod 755 "$W"
 on_exit() {
     local rc=$?
-    [ "$rc" -eq 0 ] || sudo journalctl -u pgbrdashboard --no-pager -n 60
+    if [ "$rc" -ne 0 ]; then
+        sudo journalctl -u pgbrdashboard -u pgbrdashboard-scheduler --no-pager -n 60
+        # the annotation is visible without signing in to GitHub
+        echo "::error title=Installation test::last OK: ${LAST:-none} | $(sudo tail -n 3 /var/log/pgbrdashboard/error.log 2>/dev/null | tr '\n' ' ')"
+    fi
     exit "$rc"
 }
 trap on_exit EXIT
-ok() { echo "OK: $*"; }
+LAST=""
+ok() { LAST="$*"; echo "OK: $*"; }
 eq() { [ "$2" = "$3" ] || { echo "FAILED: $1 (got '$2', expected '$3')"; exit 1; }; ok "$1"; }
 
 # pgBackRest repository host with user pgbackrest

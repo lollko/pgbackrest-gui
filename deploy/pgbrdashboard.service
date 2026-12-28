@@ -31,6 +31,11 @@ RestartSec=5
 # serveri to nastaví deploy/install-logging.sh (drop-in logs.conf).
 LogsDirectory=pgbrdashboard
 LogsDirectoryMode=0750
+# Private temp directory: gunicorn needs one for its worker heartbeat file, but
+# ProtectSystem=strict makes /tmp read-only and app/ belongs to root.
+RuntimeDirectory=pgbrdashboard
+RuntimeDirectoryMode=0700
+Environment=TMPDIR=/run/pgbrdashboard
 
 # Security hardening — sandbox filesystem. Každá cesta, kam pgbackrest
 # zapisuje, musí byť v ReadWritePaths (inak "Read-only file system").
