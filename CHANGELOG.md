@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.3 — dependency updates
+
+**2026-12-28** — CHORE
+
+- **CHORE** — gunicorn 23.0.0 → 27.0.1 and Flask-Limiter 3.12 → 4.1.1. gunicorn
+  now rejects more kinds of malformed HTTP requests.
+- **CHORE** — GitHub Actions `checkout` 7.0.1 and `setup-python` 7.1.0 (CI only).
+
+No configuration changes. `deploy.sh --update` installs the new packages.
+
 ## v1.2.2 — security hardening
 
 **2026-12-28** — SECURITY
