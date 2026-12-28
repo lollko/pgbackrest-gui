@@ -13,5 +13,8 @@ release receives fixes.
   the port to the proxy with a firewall.
 - Set `TRUSTED_PROXIES` only to a proxy that always appends or overwrites
   `X-Forwarded-For`.
-- Set `ZABBIX_ALLOW_QUERY_TOKEN=0` so the token is accepted only in a header.
+- Keep `ZABBIX_ALLOW_QUERY_TOKEN=0` so the token is accepted only in a header.
+- Protect the SSH key of `pbr-deploy` like the backups themselves. The account
+  cannot read the repository directly, but the code it deploys runs as
+  `pgbackrest`, which can also connect to the database servers.
 - Keep `/etc/pgbrdashboard/environment` and `data/` unreadable for other users.

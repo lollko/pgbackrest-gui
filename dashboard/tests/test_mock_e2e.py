@@ -396,8 +396,8 @@ def test_api_zabbix_and_discovery_contract(client, monkeypatch, mock_pbr_env):
     assert zb['stanzas']['prod-pg01']['env'] == 'prod'
     assert zb['stanzas']['test-pg01']['env'] == 'test'
 
-    # 2. LLD Discovery s query parametrom ?token= (kompatibilita)
-    resp_disc = client.get('/api/zabbix/discovery?token=tajny-zabbix-token')
+    # 2. LLD Discovery s X-Auth-Token hlavičkou
+    resp_disc = client.get('/api/zabbix/discovery', headers={'X-Auth-Token': 'tajny-zabbix-token'})
     assert resp_disc.status_code == 200
     disc = resp_disc.get_json()
 

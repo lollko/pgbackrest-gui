@@ -24,7 +24,7 @@ import scheduler_ipc
 import scheduler_runtime
 import timeline_logic
 import whatsnew
-from auth import login_required
+from auth import login_required, may_see_details
 from common import BACKUP_TYPES, NOTE_MAX, UI_DATETIME_FMT, clean_note, is_valid_label, is_valid_stanza
 from extensions import authorized, client_ip, limiter, user_rate_key
 from http_utils import backup_repo_key, bad_stanza, json_body, stanza_arg
@@ -94,8 +94,9 @@ def _health_payload():
 
 @bp.route('/api/health')
 def health():
+    """Bez prihlásenia len celkový stav; kontroly a verzia pre session alebo token."""
     h = _health_payload()
-    return jsonify(h), 200 if h['status'] == 'ok' else 503
+    return jsonify(h if may_see_details() else {'status': h['status']}), 200 if h['status'] == 'ok' else 503
 
 
 @bp.route('/api/dashboard')

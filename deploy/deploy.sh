@@ -231,7 +231,7 @@ if "$SYSTEMCTL" is-active --quiet pgbrdashboard-scheduler.service 2>/dev/null; t
     log "plánovač (pgbrdashboard-scheduler) prejde na v$NEW_VER sám, keď nebude bežať jeho záloha/verify"
 fi
 
-# Plná diagnostika len informatívne — 503 (napr. pgbackrest info dočasne
+# Celkový stav len informatívne (podrobnosti sú po prihlásení v UI) — 503 (napr. pgbackrest info dočasne
 # nedostupný) nie je dôvod na rollback novej verzie.
 API_HEALTH="${HEALTH_URL%/healthz}/api/health"
 log "api/health: $(curl -s --max-time 30 "$API_HEALTH" || echo 'nedostupné')"

@@ -8,10 +8,10 @@
 SECRET_KEY=CHANGE_ME
 
 # Token for /api/zabbix and /api/zabbix/discovery — sent by the Zabbix HTTP agent
-# in the X-Auth-Token header (?token= also works, but ends up in access logs).
+# in the X-Auth-Token header. The same header shows the details of /api/health.
 ZABBIX_API_TOKEN=CHANGE_ME
-# 0 = token only in the X-Auth-Token header (Zabbix template); 1 = also ?token= in the URL
-ZABBIX_ALLOW_QUERY_TOKEN=1
+# 1 = also accept ?token= in the URL (ends up in access logs; the template does not need it)
+ZABBIX_ALLOW_QUERY_TOKEN=0
 
 # --- Active Directory login (LDAPS) ---
 # Without LDAP_URL only the local account below works. Only ldaps:// with a

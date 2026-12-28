@@ -40,7 +40,22 @@ if sudo grep -q "^[A-Z_]*=CHANGE_ME" /etc/pgbrdashboard/environment; then echo "
 if echo "$PW" | sudo bash "$W/pkg/deploy/install.sh" >/dev/null 2>&1; then echo "second install was not refused"; exit 1; fi
 ok "existing installation is not overwritten"
 
+eq "health without login shows only the status" "$(curl -s $URL/api/health | python3 -c 'import json,sys; print(*json.load(sys.stdin))')" status
+
 sudo bash "$W/pkg/deploy/setup-server.sh" >/dev/null
+# root must not follow symlinks planted by the deploy account or the service
+sudo install -m 600 /dev/null /root/victim
+ssh-keygen -q -t ed25519 -N "" -f "$W/key"
+sudo -u pbr-deploy mkdir -m 700 /home/pbr-deploy/.ssh
+for link in /opt/pgbrdashboard/deploy/.lock /home/pbr-deploy/.ssh/authorized_keys; do
+    sudo -u pbr-deploy ln -sfn /root/victim "$link"
+    if sudo bash "$W/pkg/deploy/setup-server.sh" "$W/key.pub" >/dev/null 2>&1; then echo "symlink $link was not refused"; exit 1; fi
+    eq "symlink $link does not change a root file" "$(sudo stat -c '%U %a %s' /root/victim)" "root 600 0"
+    sudo -u pbr-deploy rm -f "$link"
+done
+sudo bash "$W/pkg/deploy/setup-server.sh" "$W/key.pub" >/dev/null
+sudo bash "$W/pkg/deploy/setup-server.sh" "$W/key.pub" >/dev/null
+eq "deploy key is added once" "$(sudo -u pbr-deploy sh -c 'stat -c "%U %a" ~/.ssh/authorized_keys; wc -l < ~/.ssh/authorized_keys' | xargs)" "pbr-deploy 600 1"
 sudo install -d -m 755 /root/pgbrd
 sudo install -m 644 "$W"/pkg/deploy/* /root/pgbrd/
 sudo bash /root/pgbrd/install-scheduler.sh

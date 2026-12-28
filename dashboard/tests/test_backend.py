@@ -454,7 +454,7 @@ def test_backup_status_done_mb_and_speed_window(env):
 def test_version_shown(client, logged_in):
     with open(os.path.join(APP_DIR, '..', 'VERSION'), encoding='utf-8') as f:
         ver = f.read().strip()
-    assert client.get('/api/health').get_json()['version'] == ver
+    assert logged_in.get('/api/health').get_json()['version'] == ver
     assert f'v{ver}' in logged_in.get('/').get_data(as_text=True)
     assert f'v{ver}' in client.get('/login').get_data(as_text=True)
     # statické súbory s verziou v URL — po deployi nie starý JS z cache
@@ -593,9 +593,9 @@ def test_backup_status_after_copytruncate_regrow(env):
 def test_zabbix_query_token_can_be_disabled(client, monkeypatch):
     import auth
     monkeypatch.setattr(auth, 'ZABBIX_API_TOKEN', 'tok')
+    assert client.get('/api/zabbix?token=tok').status_code == 401      # predvolene len hlavička
+    monkeypatch.setattr(auth, 'ZABBIX_ALLOW_QUERY_TOKEN', True)
     assert client.get('/api/zabbix?token=tok').status_code == 200
-    monkeypatch.setattr(auth, 'ZABBIX_ALLOW_QUERY_TOKEN', False)
-    assert client.get('/api/zabbix?token=tok').status_code == 401
     assert client.get('/api/zabbix', headers={'X-Auth-Token': 'tok'}).status_code == 200
 
 
@@ -710,10 +710,21 @@ def test_guide_template_and_js_syntax():
         assert c.startswith('copyFromBlock($event,')
 
 
-def test_health_checks_extended(client, tmp_path, monkeypatch):
+def test_health_details_need_login_or_token(client, monkeypatch):
+    import auth
+    monkeypatch.setattr(auth, 'ZABBIX_API_TOKEN', 'tok')
+    r = client.get('/api/health')
+    assert r.status_code in (200, 503) and list(r.get_json()) == ['status']
+    assert list(client.get('/api/health', headers={'X-Auth-Token': 'zly'}).get_json()) == ['status']
+    assert 'checks' in client.get('/api/health', headers={'X-Auth-Token': 'tok'}).get_json()
+    monkeypatch.setattr(auth, 'ZABBIX_API_TOKEN', '')          # prázdny token nič neodomkne
+    assert list(client.get('/api/health', headers={'X-Auth-Token': ''}).get_json()) == ['status']
+
+
+def test_health_checks_extended(logged_in, tmp_path, monkeypatch):
     import routes_api
 
-    r = client.get('/api/health')
+    r = logged_in.get('/api/health')
     data = r.get_json()
     assert 'checks' in data
     assert 'repo_writable' in data['checks']

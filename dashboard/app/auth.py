@@ -58,9 +58,9 @@ if not AUTH_CONFIGURED:
     )
 
 ZABBIX_API_TOKEN = os.environ.get('ZABBIX_API_TOKEN', '')
-# ?token= v URL končí v access logoch HAProxy/gunicornu. Template
-# posiela hlavičku X-Auth-Token; po jeho importe nastav ZABBIX_ALLOW_QUERY_TOKEN=0.
-ZABBIX_ALLOW_QUERY_TOKEN = os.environ.get('ZABBIX_ALLOW_QUERY_TOKEN', '1').strip().lower() in ('1', 'true', 'yes')
+# ?token= v URL končí v access logoch HAProxy/gunicornu, preto je predvolene
+# vypnutý. Template posiela hlavičku X-Auth-Token.
+ZABBIX_ALLOW_QUERY_TOKEN = os.environ.get('ZABBIX_ALLOW_QUERY_TOKEN', '0').strip().lower() in ('1', 'true', 'yes')
 
 
 def _ct_equal(a, b):
@@ -114,17 +114,27 @@ def login_required(f):
     return decorated_function
 
 
+def _zabbix_token_valid():
+    """Token v hlavičke X-Auth-Token (s ZABBIX_ALLOW_QUERY_TOKEN=1 aj ?token=), konštantný čas."""
+    supplied = request.headers.get('X-Auth-Token') or (
+        request.args.get('token', '') if ZABBIX_ALLOW_QUERY_TOKEN else '')
+    return bool(ZABBIX_API_TOKEN and supplied and _ct_equal(supplied, ZABBIX_API_TOKEN))
+
+
+def may_see_details():
+    """Prihlásený používateľ alebo platný token — pre endpointy, ktoré ostatným
+    vrátia len stručnú odpoveď (/api/health)."""
+    return _zabbix_token_valid() or (AUTH_CONFIGURED and _session_valid())
+
+
 def zabbix_token_required(f):
-    """Token pre monitoring endpointy — hlavička X-Auth-Token alebo ?token=.
-    (?token= končí v access logoch HAProxy/gunicornu — preferuj hlavičku.)"""
+    """Token pre monitoring endpointy (_zabbix_token_valid)."""
     @functools.wraps(f)
     def decorated_function(*args, **kwargs):
         """Bez platného tokenu 401; token sa porovnáva v konštantnom čase."""
         if not ZABBIX_API_TOKEN:
             return jsonify({"error": "ZABBIX_API_TOKEN nie je nastavený na serveri"}), 503
-        supplied = request.headers.get('X-Auth-Token') or (
-            request.args.get('token', '') if ZABBIX_ALLOW_QUERY_TOKEN else '')
-        if not supplied or not _ct_equal(supplied, ZABBIX_API_TOKEN):
+        if not _zabbix_token_valid():
             return jsonify({"error": "neplatný alebo chýbajúci token"}), 401
         return f(*args, **kwargs)
     return decorated_function

@@ -124,7 +124,7 @@ Run `bash deploy/setup-server.sh` once as root. It creates the unprivileged
 version, checks its health and rolls back on failure:
 
 ```bash
-sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.2.1.tar.gz
+sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.2.2.tar.gz
 ```
 
 ## Stanza environments
@@ -148,10 +148,19 @@ cd dashboard
 ../.venv/bin/ruff check app tests ../zabbix ../tools
 ```
 
+Dependencies are listed in `requirements*.in` and locked with hashes in
+`requirements*.txt`. After changing the `.in` files, run in `dashboard` with
+Python 3.11:
+
+```bash
+pip-compile --generate-hashes --allow-unsafe --strip-extras requirements.in
+pip-compile --generate-hashes --allow-unsafe --strip-extras requirements-dev.in
+```
+
 ### Release
 
 Update `dashboard/VERSION` and `CHANGELOG.md`, then push a matching tag
-(`v1.2.1`). GitHub Actions tests the installation, upgrade and rollback on a
+(`v1.2.2`). GitHub Actions tests the installation, upgrade and rollback on a
 clean machine and publishes the package.
 
 ## License

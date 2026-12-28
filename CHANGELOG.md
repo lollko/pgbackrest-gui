@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.2.2 — security hardening
+
+**2026-12-28** — SECURITY
+
+- **SECURITY** — `setup-server.sh` no longer writes as root into directories
+  that `pbr-deploy` or the service can write to. A planted symlink could redirect
+  it to a system file.
+- **SECURITY** — `/api/health` returns only the overall status without a login.
+  Checks and version need a session or the `X-Auth-Token` header.
+- **SECURITY** — the Zabbix token in the URL (`?token=`) is off by default. The
+  template sends it in a header and is not affected.
+- **SECURITY** — all Python dependencies are locked with hashes, GitHub Actions
+  are pinned to commits, and dependencies are checked every week.
+
+Existing installations keep their settings: set `ZABBIX_ALLOW_QUERY_TOKEN=0` in
+`/etc/pgbrdashboard/environment` yourself. If your own monitoring reads the
+details of `/api/health`, add the token header.
+
 ## v1.2.1 — Zabbix items without data
 
 **2026-12-28** — FIX

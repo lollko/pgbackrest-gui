@@ -97,15 +97,15 @@ def test_process_queue(rt, web_without_scheduler, monkeypatch, fake_popen):
 
 
 # ---------- heartbeat / stav ----------
-def test_heartbeat_and_health(client, rt, web_without_scheduler, monkeypatch):
+def test_heartbeat_and_health(logged_in, rt, web_without_scheduler, monkeypatch):
     ipc = web_without_scheduler
     assert rt.status()['alive'] is False
-    assert client.get('/api/health').get_json()['checks']['scheduler'] == 'nebeží'
+    assert logged_in.get('/api/health').get_json()['checks']['scheduler'] == 'nebeží'
     ipc.write_state({'mode': 'service', 'jobs': [{'id': 'auto_verify_x', 'next_run': 2000000000,
                                                   'stanza': 'x', 'type': 'verify', 'cron': '20 9 * * sun'}]})
     st = rt.status()
     assert st['alive'] and st['mode'] == 'service' and st['heartbeat_age_s'] <= 1
-    assert client.get('/api/health').get_json()['checks']['scheduler'] == 'ok'
+    assert logged_in.get('/api/health').get_json()['checks']['scheduler'] == 'ok'
     assert rt.next_runs()['auto_verify_x']['next_run'] == 2000000000
     with open(ipc.STATE_FILE, encoding='utf-8') as f:
         old = json.load(f)
@@ -113,7 +113,7 @@ def test_heartbeat_and_health(client, rt, web_without_scheduler, monkeypatch):
     with open(ipc.STATE_FILE, 'w', encoding='utf-8') as f:
         json.dump(old, f)
     assert rt.status()['alive'] is False
-    assert client.get('/api/health').get_json()['checks']['scheduler'].startswith('nebeží (')
+    assert logged_in.get('/api/health').get_json()['checks']['scheduler'].startswith('nebeží (')
 
 
 def test_write_heartbeat_embedded(rt, tmp_path, monkeypatch):

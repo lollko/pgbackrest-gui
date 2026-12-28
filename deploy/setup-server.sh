@@ -14,6 +14,8 @@
 #     čítať kód a zapisovať __pycache__)
 #   - pbr-deploy NIE je v pgbackrest — nečíta data/ (hash hesla, plány)
 #     ani pgBackRest repozitár / SSH kľúč pgbackrest
+#   - NIE je to izolácia: kód, ktorý pbr-deploy nasadí, beží ako pgbackrest a
+#     k repozitáru aj kľúčom sa dostane. SSH kľúč pbr-deploy chráň ako samotné zálohy
 #   - sudoers: pbr-deploy smie LEN `systemctl restart pgbrdashboard.service`
 #   - deploy.sh prichádza v balíčku z CI a beží ako pbr-deploy;
 #     jeho posledná verzia je v deploy/deploy.sh, /opt/pgbrdashboard/deploy.sh
@@ -36,6 +38,14 @@ for d in app venv data; do [ -d "$BASE/$d" ] || die "chýba $BASE/$d"; done
 command -v rsync >/dev/null || die "chýba rsync (apt install rsync)"
 command -v flock >/dev/null || die "chýba flock (util-linux)"
 
+# Súbory v adresároch, kam môže zapisovať pbr-deploy alebo služba, nevytvára ani
+# nemení root: podstrčený symlink by ho presmeroval na systémový súbor.
+#   as_deploy 'príkazy sh' [argumenty $1 $2 …]
+as_deploy() {
+    local script="$1"; shift
+    (cd / && runuser -u "$DEPLOY_USER" -- sh -c "umask 0002; $script" sh "$@")
+}
+
 # ── účet a skupiny ───────────────────────────────────────────────────────────
 if ! id "$DEPLOY_USER" >/dev/null 2>&1; then
     useradd --create-home --shell /bin/bash "$DEPLOY_USER"
@@ -55,12 +65,10 @@ HOME_DIR=$(getent passwd "$DEPLOY_USER" | cut -d: -f6)
 chmod 700 "$HOME_DIR"      # CI sem nahráva balíček — vidí ho len pbr-deploy
 if [ -n "$PUBKEY_FILE" ]; then
     [ -f "$PUBKEY_FILE" ] || die "súbor $PUBKEY_FILE neexistuje"
-    install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$HOME_DIR/.ssh"
     AK="$HOME_DIR/.ssh/authorized_keys"
-    touch "$AK"
-    grep -qxF "$(cat "$PUBKEY_FILE")" "$AK" || cat "$PUBKEY_FILE" >> "$AK"
-    chown "$DEPLOY_USER:$DEPLOY_USER" "$AK"
-    chmod 600 "$AK"
+    as_deploy 'umask 077; mkdir -p "$1/.ssh" && chmod 700 "$1/.ssh" && touch "$2" && chmod 600 "$2" &&
+               { grep -qxF -- "$3" "$2" || printf "%s\n" "$3" >> "$2"; }' \
+        "$HOME_DIR" "$AK" "$(cat "$PUBKEY_FILE")" || die "kľúč sa nepodarilo zapísať do $AK"
     echo "public kľúč pridaný do $AK"
 fi
 
@@ -71,27 +79,15 @@ for d in app venv backups deploy; do
     chmod -R g+rwX "$BASE/$d"
     find "$BASE/$d" -type d -exec chmod g+s {} +
 done
-touch "$BASE/deploy/.lock"
-chmod 664 "$BASE/deploy/.lock"
-
-# Zálohy data/ z prvej verzie deploy.sh obsahujú dashboard_pass.hash a boli
-# čitateľné pre deploy účet — patria len rootovi (deploy ich už nerobí).
-shopt -s nullglob
-for f in "$BASE"/backups/*_data.tar.gz; do
-    chown root:root "$f"; chmod 600 "$f"
-done
-shopt -u nullglob
+as_deploy '[ -e "$1" ] || : > "$1"' "$BASE/deploy/.lock" || die "nedá sa vytvoriť $BASE/deploy/.lock"
 
 # Súčasná verzia na serveri — bez nej by prvý deploy nevedel posúdiť downgrade
-if [ ! -f "$BASE/deploy/VERSION" ]; then
-    echo "0" > "$BASE/deploy/VERSION"
-    chgrp "$DEPLOY_GROUP" "$BASE/deploy/VERSION"; chmod 664 "$BASE/deploy/VERSION"
-fi
+as_deploy '[ -f "$1" ] || echo 0 > "$1"' "$BASE/deploy/VERSION" || die "nedá sa vytvoriť $BASE/deploy/VERSION"
 
-# Prvotná kópia (ďalšie verzie uloží sám deploy.sh z balíčka). Predtým bol
-# $BASE/deploy.sh root-owned súbor — nič nechránil (beží ako pbr-deploy a
-# kto ovláda CI, nasadí aj kód appky), len sa musel ručne aktualizovať.
-[ -f "$BASE/deploy/deploy.sh" ] || install -g "$DEPLOY_GROUP" -m 775 "$HERE/deploy.sh" "$BASE/deploy/deploy.sh"
+# Prvotná kópia (ďalšie verzie uloží sám deploy.sh z balíčka). Beží ako
+# pbr-deploy, preto nemusí patriť rootovi.
+as_deploy '[ -f "$1" ] || { cat > "$1" && chmod 775 "$1"; }' "$BASE/deploy/deploy.sh" < "$HERE/deploy.sh" \
+    || die "nedá sa vytvoriť $BASE/deploy/deploy.sh"
 ln -sfn deploy/deploy.sh "$BASE/deploy.sh"
 
 # ── sudoers ──────────────────────────────────────────────────────────────────
