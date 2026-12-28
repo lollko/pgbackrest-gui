@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.2.0 — English Zabbix template
+
+**2026-12-28** — FEATURE, FIX
+
+- **FEATURE** — item names, triggers and descriptions in the Zabbix template are
+  in English.
+- **FIX** — AD errors, version check errors and reasons for unusual backups in
+  `/api/zabbix` now follow `UI_LANG`; they were always in Slovak.
+
+Reimport the template after upgrading. Keys and UUIDs are unchanged, so existing
+items keep their history and only the names change. Check any Zabbix actions,
+dashboards or maps that match the old Slovak names.
+
 ## v1.1.0 — English and Slovak interface
 
 **2026-12-28** — FEATURE

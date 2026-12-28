@@ -49,105 +49,105 @@ def null_empty(ind):
 # ---------- globálne (dependent na raw JSON) ----------
 GLOBAL_ITEMS = [
     # key, name, jsonpath, value_type, units, description, nullable, triggers[(uuid_name, expr, name, prio, desc)]  # noqa: ERA001
-    ('pgbr.overall_status', 'Celkový stav', '$.overall_status', 'CHAR', '',
-     'OK / ERROR — ERROR ak aspoň jedna stanza nemá úspešnú zálohu alebo zlyhala posledná.', False, [
+    ('pgbr.overall_status', 'Overall status', '$.overall_status', 'CHAR', '',
+     'OK / ERROR — ERROR when at least one stanza has no successful backup or its last backup failed.', False, [
          ('trg overall', f'last(/{T}/pgbr.overall_status)<>"OK"',
-          'pgBackRest: aspoň jedna stanza je v chybe', 'AVERAGE',
-          'Detail per stanza v LLD položkách „status“ a „posledná záloha zlyhala“.')]),
-    ('pgbr.app_version', 'Verzia dashboardu', '$.app_version', 'CHAR', '',
-     'Nasadená verzia pgBackRest Dashboardu (deploy/VERSION).', True, []),
-    ('pgbr.pgbackrest_ok', 'pgbackrest binárka OK', '$.pgbackrest_ok', 'UNSIGNED', '',
-     '1 = `pgbackrest version` na backup serveri prešiel.', False, [
+          'pgBackRest: at least one stanza has an error', 'AVERAGE',
+          'See the discovered items "status" and "last backup failed" of each stanza.')]),
+    ('pgbr.app_version', 'Dashboard version', '$.app_version', 'CHAR', '',
+     'Deployed version of pgBackRest Dashboard.', True, []),
+    ('pgbr.pgbackrest_ok', 'pgbackrest binary OK', '$.pgbackrest_ok', 'UNSIGNED', '',
+     '1 = `pgbackrest version` succeeded on the backup server.', False, [
          ('trg binary', f'last(/{T}/pgbr.pgbackrest_ok)=0',
-          'pgBackRest: binárka na backup serveri nefunguje', 'HIGH',
-          'pgbackrest version zlyhal — chýba balík alebo je poškodený. Žiadna záloha nepobeží.')]),
-    ('pgbr.repo_mount_ok', 'Repozitár pripojený', '$.repo_mount_ok', 'UNSIGNED', '',
-     '1 = adresár repozitára (/var/lib/pgbackrest) existuje.', False, [
+          'pgBackRest: binary on the backup server does not work', 'HIGH',
+          'pgbackrest version failed — the package is missing or damaged. No backup will run.')]),
+    ('pgbr.repo_mount_ok', 'Repository mounted', '$.repo_mount_ok', 'UNSIGNED', '',
+     '1 = the repository directory (/var/lib/pgbackrest) exists.', False, [
          ('trg mount', f'last(/{T}/pgbr.repo_mount_ok)=0',
-          'pgBackRest: repozitár nie je pripojený', 'DISASTER',
-          'Adresár repozitára chýba — disk/NFS nie je pripojený. Zálohy aj archivácia WAL zlyhávajú.')]),
-    ('pgbr.repo_disk_percent', 'Repozitár — obsadenosť disku', '$.repo_disk_percent', 'FLOAT', '%',
-     'Využitie disku repozitára.', True, [
+          'pgBackRest: repository is not mounted', 'DISASTER',
+          'The repository directory is missing — the disk or NFS is not mounted. Backups and WAL archiving are failing.')]),
+    ('pgbr.repo_disk_percent', 'Repository — disk usage', '$.repo_disk_percent', 'FLOAT', '%',
+     'Disk usage of the repository.', True, [
          ('trg disk warn', f'last(/{T}/pgbr.repo_disk_percent)>{{$PBR_DISK_PCT_WARN}}',
-          'pgBackRest: repozitár zaplnený nad {$PBR_DISK_PCT_WARN}%', 'WARNING',
-          'Skontroluj retenciu (repo1-retention-full) a rast záloh.'),
+          'pgBackRest: repository is over {$PBR_DISK_PCT_WARN}% full', 'WARNING',
+          'Check retention (repo1-retention-full) and backup growth.'),
          ('trg disk high', f'last(/{T}/pgbr.repo_disk_percent)>{{$PBR_DISK_PCT_HIGH}}',
-          'pgBackRest: repozitár zaplnený nad {$PBR_DISK_PCT_HIGH}%', 'HIGH',
-          'Hrozí zlyhanie záloh aj archivácie WAL (archive-push na DB serveroch sa začne hromadiť).')]),
-    ('pgbr.repo_disk_free_gb', 'Repozitár — voľné miesto', '$.repo_disk_free_gb', 'FLOAT', 'GB',
-     'Voľné miesto na disku repozitára.', True, []),
+          'pgBackRest: repository is over {$PBR_DISK_PCT_HIGH}% full', 'HIGH',
+          'Backups and WAL archiving may start failing (WAL would pile up on the DB servers).')]),
+    ('pgbr.repo_disk_free_gb', 'Repository — free space', '$.repo_disk_free_gb', 'FLOAT', 'GB',
+     'Free space on the repository disk.', True, []),
     # --- kapacita v čase ---
-    ('pgbr.repo_disk_days_left', 'Repozitár — dni do zaplnenia (odhad)', '$.repo_disk_days_left', 'FLOAT', 'd',
-     'Odhad z trendu obsadeného miesta za 14 dní (hodinové vzorky data/capacity.jsonl). '
-     'Bez hodnoty = miesto neubúda alebo je história kratšia ako deň.', True, [
+    ('pgbr.repo_disk_days_left', 'Repository — days until full (estimate)', '$.repo_disk_days_left', 'FLOAT', 'd',
+     'Estimated from the 14-day trend of used space (hourly samples in data/capacity.jsonl). '
+     'No value = free space is not shrinking or there is less than a day of history.', True, [
          ('trg disk days warn', f'last(/{T}/pgbr.repo_disk_days_left)<{{$PBR_DISK_DAYS_WARN}}',
-          'pgBackRest: repozitár sa zaplní o menej ako {$PBR_DISK_DAYS_WARN} dní', 'WARNING',
-          'Podľa trendu za 14 dní dôjde miesto. Dashboard -> Prehľad -> Kapacita: ktorá stanza rastie; '
-          'skontroluj retenciu alebo zväčši disk.'),
+          'pgBackRest: repository will be full in less than {$PBR_DISK_DAYS_WARN} days', 'WARNING',
+          'Space will run out according to the 14-day trend. Dashboard -> Overview -> Repository capacity shows which stanza is growing; '
+          'check retention or enlarge the disk.'),
          ('trg disk days high', f'last(/{T}/pgbr.repo_disk_days_left)<{{$PBR_DISK_DAYS_HIGH}}',
-          'pgBackRest: repozitár sa zaplní o menej ako {$PBR_DISK_DAYS_HIGH} dní', 'HIGH',
-          'Po zaplnení zlyhajú zálohy aj archivácia WAL (archive-push na DB serveroch sa začne hromadiť).')]),
+          'pgBackRest: repository will be full in less than {$PBR_DISK_DAYS_HIGH} days', 'HIGH',
+          'Once it is full, backups and WAL archiving will fail (WAL will pile up on the DB servers).')]),
     # --- plánovač (samostatná služba pgbrdashboard-scheduler) ---
-    ('pgbr.scheduler_ok', 'Plánovač záloh beží', '$.scheduler_ok', 'UNSIGNED', '',
-     '1 = plánovač posiela heartbeat (najviac 2 min starý).', False, [
+    ('pgbr.scheduler_ok', 'Backup scheduler running', '$.scheduler_ok', 'UNSIGNED', '',
+     '1 = the scheduler sends a heartbeat (at most 2 min old).', False, [
          ('trg scheduler', f'last(/{T}/pgbr.scheduler_ok)=0',
-          'pgBackRest: plánovač záloh nebeží', 'HIGH',
-          'Žiadne plánované zálohy, verify ani version check. Na serveri: systemctl status pgbrdashboard-scheduler; '
+          'pgBackRest: backup scheduler is not running', 'HIGH',
+          'No scheduled backups, verify or version checks. On the server: systemctl status pgbrdashboard-scheduler; '
           'journalctl -u pgbrdashboard-scheduler -n 50')]),
-    ('pgbr.scheduler_heartbeat_age_s', 'Plánovač — vek heartbeatu', '$.scheduler_heartbeat_age_s', 'UNSIGNED', 's',
-     'Sekundy od posledného heartbeatu plánovača (každých 15 s).', True, []),
-    ('pgbr.scheduler_mode', 'Plánovač — režim', '$.scheduler_mode', 'CHAR', '',
-     'service = samostatná služba pgbrdashboard-scheduler, embedded = vo webe (pred prechodom).', True, []),
-    ('pgbr.scheduler_pending_restart', 'Plánovač čaká na reštart s novou verziou', '$.scheduler_pending_restart',
-     'UNSIGNED', '', '1 = nasadená nová verzia, plánovač sa reštartuje, keď nebude bežať záloha/verify.', False, [
+    ('pgbr.scheduler_heartbeat_age_s', 'Scheduler — heartbeat age', '$.scheduler_heartbeat_age_s', 'UNSIGNED', 's',
+     'Seconds since the last scheduler heartbeat (sent every 15 s).', True, []),
+    ('pgbr.scheduler_mode', 'Scheduler — mode', '$.scheduler_mode', 'CHAR', '',
+     'service = separate pgbrdashboard-scheduler service, embedded = inside the web process.', True, []),
+    ('pgbr.scheduler_pending_restart', 'Scheduler waiting to restart with a new version', '$.scheduler_pending_restart',
+     'UNSIGNED', '', '1 = a new version is deployed; the scheduler restarts once no backup or verify is running.', False, [
          ('trg scheduler restart', f'min(/{T}/pgbr.scheduler_pending_restart,6h)=1',
-          'pgBackRest: plánovač 6 h čaká na reštart s novou verziou', 'WARNING',
-          'Stále beží nejaká jeho pgbackrest úloha (dlhá full/verify?). Beží stará verzia plánovača. '
-          'Ručne: systemctl restart pgbrdashboard-scheduler (preruší bežiace zálohy).')]),
-    ('pgbr.data_backup_age_h', 'Záloha data/ — vek', '$.data_backup_age_h', 'FLOAT', 'h',
-     'Hodiny od poslednej zálohy /opt/pgbrdashboard/data (plány, verify história, audit) — denne 00:45.', True, [
+          'pgBackRest: scheduler has been waiting 6 h to restart with a new version', 'WARNING',
+          'One of its pgbackrest jobs is still running (long full or verify?). The old scheduler version is active. '
+          'By hand: systemctl restart pgbrdashboard-scheduler (interrupts running backups).')]),
+    ('pgbr.data_backup_age_h', 'data/ backup — age', '$.data_backup_age_h', 'FLOAT', 'h',
+     'Hours since the last backup of /opt/pgbrdashboard/data (schedules, verify history, audit) — daily at 00:45.', True, [
          ('trg data backup', f'last(/{T}/pgbr.data_backup_age_h)>{{$PBR_DATA_BACKUP_MAX_AGE_H}}',
-          'pgBackRest: záloha data/ dashboardu staršia ako {$PBR_DATA_BACKUP_MAX_AGE_H} h', 'WARNING',
-          'Denná záloha plánov, histórie verify a auditu nebeží alebo zlyháva (DATA_BACKUP_DIR). '
+          'pgBackRest: backup of the dashboard data/ is older than {$PBR_DATA_BACKUP_MAX_AGE_H} h', 'WARNING',
+          'The daily backup of schedules, verify history and audit is not running or fails (DATA_BACKUP_DIR). '
           'journalctl -u pgbrdashboard-scheduler | grep DATA-BACKUP')]),
-    ('pgbr.data_backup_ok', 'Záloha data/ — posledná OK', '$.data_backup_ok', 'UNSIGNED', '',
-     '0 = posledný pokus o zálohu data/ zlyhal.', False, [
+    ('pgbr.data_backup_ok', 'data/ backup — last one OK', '$.data_backup_ok', 'UNSIGNED', '',
+     '0 = the last attempt to back up data/ failed.', False, [
          ('trg data backup failed', f'last(/{T}/pgbr.data_backup_ok)=0',
-          'pgBackRest: záloha data/ dashboardu zlyhala', 'WARNING',
-          'Plný disk alebo práva na DATA_BACKUP_DIR. journalctl -u pgbrdashboard-scheduler | grep DATA-BACKUP')]),
+          'pgBackRest: backup of the dashboard data/ failed', 'WARNING',
+          'Full disk or missing permissions on DATA_BACKUP_DIR. journalctl -u pgbrdashboard-scheduler | grep DATA-BACKUP')]),
     # --- AD prihlásenie ---
-    ('pgbr.ldap_ok', 'AD prihlásenie funguje', '$.ldap_ok', 'UNSIGNED', '',
-     '1 = certifikát DC platný a servisný účet sa prihlási (kontrola každých 10 min). Bez LDAP žiadne dáta.', True, [
+    ('pgbr.ldap_ok', 'AD sign-in works', '$.ldap_ok', 'UNSIGNED', '',
+     '1 = the DC certificate is valid and the service account can sign in (checked every 10 min). No data without LDAP.', True, [
          ('trg ldap', f'last(/{T}/pgbr.ldap_ok)=0',
-          'pgBackRest: prihlásenie cez AD nefunguje', 'HIGH',
-          'Detail v položke „AD — chyba“. Časté príčiny: expirovaný/nedôveryhodný certifikát DC, '
-          'zamknutý alebo vypnutý servisný účet, expirované heslo servisného účtu. Núdzový lokálny účet funguje.')]),
-    ('pgbr.ldap_error', 'AD — chyba', '$.ldap_error', 'CHAR', '',
-     'Chyba poslednej kontroly AD (prázdne = OK).', True, []),
-    ('pgbr.ldap_cert_days_left', 'AD — dni do expirácie certifikátu DC', '$.ldap_cert_days_left', 'UNSIGNED', 'd',
-     'Najmenší počet dní platnosti certifikátu spomedzi DC v LDAP_URL.', True, [
+          'pgBackRest: AD sign-in does not work', 'HIGH',
+          'See the item "AD — error". Common causes: expired or untrusted DC certificate, '
+          'locked or disabled service account, expired service account password. The local emergency account still works.')]),
+    ('pgbr.ldap_error', 'AD — error', '$.ldap_error', 'CHAR', '',
+     'Error from the last AD check (empty = OK).', True, []),
+    ('pgbr.ldap_cert_days_left', 'AD — days until the DC certificate expires', '$.ldap_cert_days_left', 'UNSIGNED', 'd',
+     'Lowest number of days of certificate validity among the DCs in LDAP_URL.', True, [
          ('trg ldap cert warn', f'last(/{T}/pgbr.ldap_cert_days_left)<{{$PBR_LDAP_CERT_DAYS_WARN}}',
-          'pgBackRest: certifikát DC expiruje o menej ako {$PBR_LDAP_CERT_DAYS_WARN} dní', 'WARNING',
-          'Obnov certifikát DC (auto-enrollment / interná CA), inak prestane fungovať LDAPS.'),
+          'pgBackRest: DC certificate expires in less than {$PBR_LDAP_CERT_DAYS_WARN} days', 'WARNING',
+          'Renew the DC certificate (auto-enrollment / internal CA), otherwise LDAPS will stop working.'),
          ('trg ldap cert high', f'last(/{T}/pgbr.ldap_cert_days_left)<{{$PBR_LDAP_CERT_DAYS_HIGH}}',
-          'pgBackRest: certifikát DC expiruje o menej ako {$PBR_LDAP_CERT_DAYS_HIGH} dní', 'HIGH',
-          'Po expirácii sa nikto neprihlási cez AD (len núdzový lokálny účet).')]),
+          'pgBackRest: DC certificate expires in less than {$PBR_LDAP_CERT_DAYS_HIGH} days', 'HIGH',
+          'After it expires nobody can sign in with AD (only the local emergency account).')]),
     # --- prihlásenia ---
-    ('pgbr.login_failed_5m', 'Neúspešné prihlásenia za 5 min', '$.login_failed_5m', 'UNSIGNED', '',
-     'Počet zlých mien/hesiel na /login za posledných 5 min (počítadlo v pamäti webu — reštart webu ho vynuluje).',
+    ('pgbr.login_failed_5m', 'Failed sign-ins in 5 min', '$.login_failed_5m', 'UNSIGNED', '',
+     'Wrong usernames or passwords on /login in the last 5 min (counter in web process memory, reset by a restart).',
      False, [
          ('trg login failed', f'last(/{T}/pgbr.login_failed_5m)>={{$PBR_LOGIN_FAILED_WARN}}',
-          'pgBackRest: aspoň {$PBR_LOGIN_FAILED_WARN} neúspešných prihlásení za 5 min', 'WARNING',
-          'Možné hádanie hesiel. Dashboard -> Audit, filter prihlásenia / výsledok odmietnuté: '
-          'ktorý účet a ktorá IP klienta; journalctl -u pgbrdashboard | grep auth.login | grep denied')]),
-    ('pgbr.login_blocked_5m', 'Zablokované prihlásenia (429) za 5 min', '$.login_blocked_5m', 'UNSIGNED', '',
-     'Počet pokusov o prihlásenie odmietnutých limitom (HTTP 429) za posledných 5 min '
-     '(počítadlo v pamäti webu — reštart webu ho vynuluje).', False, [
+          'pgBackRest: at least {$PBR_LOGIN_FAILED_WARN} failed sign-ins in 5 min', 'WARNING',
+          'Possible password guessing. Dashboard -> Audit, filter sign-ins / result denied: '
+          'which account and which client IP; journalctl -u pgbrdashboard | grep auth.login | grep denied')]),
+    ('pgbr.login_blocked_5m', 'Blocked sign-ins (429) in 5 min', '$.login_blocked_5m', 'UNSIGNED', '',
+     'Sign-in attempts rejected by the rate limit (HTTP 429) in the last 5 min '
+     '(counter in web process memory, reset by a restart).', False, [
          ('trg login blocked', f'last(/{T}/pgbr.login_blocked_5m)>={{$PBR_LOGIN_BLOCKED_WARN}}',
-          'pgBackRest: niekto narazil na limit prihlásenia', 'WARNING',
-          'Limit 10 zlých pokusov/min na meno a IP alebo 30/min na IP. Dashboard -> Audit, výsledok rate limit '
-          '(do súboru najviac 1 záznam na klienta za 10 min); vzorka v journale (najviac 1 riadok/s, '
-          'preskočené v poli journal_suppressed, celkový počet = táto položka): '
+          'pgBackRest: someone hit the sign-in limit', 'WARNING',
+          'Limit: 10 failed attempts/min per username and IP, or 30/min per IP. Dashboard -> Audit, result rate limit '
+          '(at most 1 record per client in 10 min); a sample is in the journal (at most 1 line/s, '
+          'skipped ones in journal_suppressed, the total is this item): '
           'journalctl -u pgbrdashboard | grep auth.login | grep rate_limited')]),
 ]
 
@@ -156,111 +156,111 @@ S = "$.stanzas['{#PBR_STANZA}']"
 PROTOS = [
     # zachované z pôvodného template
     dict(uuid='3ac9770e12134cefab1e8733cfb8a56c', key='pgbr.stanza.version.checked.age', vt='FLOAT', units='s',
-         name='vek posledného version checku (s)', path='version_checked_age_s', nullable=True,
-         desc='Koľko sekúnd uplynulo od posledného pgbackrest check behu.\nBeh je naplánovaný každých 5 min, hodnota by mala byť < 360s.\nAk stúpa nad 1h, scheduler nefunguje.',
+         name='age of the last version check (s)', path='version_checked_age_s', nullable=True,
+         desc='Seconds since the last pgbackrest check run.\nIt runs every 5 min, so the value should be < 360s.\nAbove 1h the scheduler is not working.',
          triggers=[dict(uuid='767714c7ade54b22a439f69132049a6f',
                         expr='last(/{T}/pgbr.stanza.version.checked.age[{#PBR_STANZA}])>3600',
-                        name='pgBackRest [{#PBR_STANZA}]: version check scheduler nebežal viac ako 1h', prio='WARNING',
-                        desc='Version check má bežať každých 5 min. Ak sa nezaznamenal viac ako 60 min,\nAPScheduler v dashboarde spadol alebo run_version_health_checks() má výnimku.\nSkontroluj: journalctl -u pgbrdashboard | grep VERSION-CHECK')]),
+                        name='pgBackRest [{#PBR_STANZA}]: version check has not run for more than 1h', prio='WARNING',
+                        desc='The version check should run every 5 min. If none was recorded for over 60 min,\nthe dashboard scheduler has stopped or run_version_health_checks() raises an exception.\nCheck: journalctl -u pgbrdashboard -u pgbrdashboard-scheduler | grep VERSION-CHECK')]),
     dict(uuid='e069438590484dc0b968cc475ee2cd41', key='pgbr.stanza.version.error_kind', vt='TEXT',
          name='version error kind', path='version_error_kind', nullable='empty',
-         desc='Kategória zlyhania pgbackrest check:\n  version_mismatch - rôzne verzie pgbackrest na backup a DB\n  connection - nemožno sa pripojiť na DB (SSH, sieť, host key)\n  timeout - check trval viac ako 30s\n  other - iná chyba (pozri version.error_msg)\n  prázdne = OK'),
+         desc='Failure category of pgbackrest check:\n  version_mismatch - different pgbackrest versions on the backup and DB server\n  connection - cannot connect to the DB server (SSH, network, host key)\n  timeout - the check took more than 30s\n  other - other error (see version.error_msg)\n  empty = OK'),
     dict(uuid='c33dbbc603a247eb9619dc378634d427', key='pgbr.stanza.version.error_msg', vt='TEXT',
          name='version error msg', path='version_error', nullable='empty',
-         desc='Textový popis zlyhania z pgbackrest check (pre debugging).'),
+         desc='Failure message from pgbackrest check (for debugging).'),
     dict(uuid='0dcb22d9659a47758606773f26479209', key='pgbr.stanza.version.ok', vt='UNSIGNED',
          name='version check OK', path='version_ok', nullable=True,
-         desc='Výsledok periodického `pgbackrest check --stanza=X` (každých 5 min).\n1 = OK (verzie na backup serveri a DB sedia, spojenie funguje)\n0 = FAIL (version mismatch, connection error, alebo timeout)',
+         desc='Result of the periodic `pgbackrest check --stanza=X` (every 5 min).\n1 = OK (versions on the backup and DB server match, the connection works)\n0 = FAIL (version mismatch, connection error or timeout)',
          triggers=[dict(uuid='0796880d93b34a81855e7904f01fce72',
                         expr='last(/{T}/pgbr.stanza.version.ok[{#PBR_STANZA}])=0',
-                        name='pgBackRest [{#PBR_STANZA}]: pgbackrest check zlyhal ({ITEM.LASTVALUE2})', prio='HIGH',
+                        name='pgBackRest [{#PBR_STANZA}]: pgbackrest check failed ({ITEM.LASTVALUE2})', prio='HIGH',
                         expr_extra='and last(/{T}/pgbr.stanza.version.error_kind[{#PBR_STANZA}])<>""',
-                        desc='Dashboard každých 5 min spúšťa `pgbackrest check --stanza=X`, ktorý overí spojenie\nbackup <-> DB. Ak zlyhá, zálohy tejto stanzy nebudú bežať. Najčastejšia príčina:\nrozdielna verzia pgbackrest na backup serveri a DB (po apt upgrade na jednej strane).\n\nRiešenie:\nansible db_servers -b -m apt -a "name=pgbackrest state=latest update_cache=yes"\n\nDetaily chyby: item version.error_msg')]),
+                        desc='Every 5 min the dashboard runs `pgbackrest check --stanza=X`, which tests the connection\nbackup <-> DB. If it fails, backups of this stanza will not run. Most common cause:\ndifferent pgbackrest versions on the backup and DB server (after apt upgrade on one side).\n\nFix: install the same version on both servers, e.g.\nsudo apt update && sudo apt install --only-upgrade pgbackrest\n\nError details: item version.error_msg')]),
     # nové
     dict(key='pgbr.stanza.status', vt='CHAR', name='status', path='status',
-         desc='OK / ERROR / NO_BACKUPS — stav stanzy podľa pgbackrest info.',
+         desc='OK / ERROR / NO_BACKUPS — stanza status from pgbackrest info.',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.status[{#PBR_STANZA}])<>"OK"',
-                        name='pgBackRest [{#PBR_STANZA}]: stanza v stave {ITEM.LASTVALUE1}', prio='HIGH',
-                        desc='pgbackrest info hlási problém so stanzou (chýba úspešná záloha, chyba repozitára).')]),
-    dict(key='pgbr.stanza.backup.age', vt='FLOAT', units='h', name='vek poslednej úspešnej zálohy', path='last_backup_age_h',
-         nullable=True, desc='Hodiny od konca poslednej úspešnej zálohy (ľubovoľný typ).',
+                        name='pgBackRest [{#PBR_STANZA}]: stanza status is {ITEM.LASTVALUE1}', prio='HIGH',
+                        desc='pgbackrest info reports a problem with the stanza (no successful backup, repository error).')]),
+    dict(key='pgbr.stanza.backup.age', vt='FLOAT', units='h', name='age of the last successful backup', path='last_backup_age_h',
+         nullable=True, desc='Hours since the end of the last successful backup (any type).',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.backup.age[{#PBR_STANZA}])>{$PBR_BACKUP_MAX_AGE_H:"{#PBR_ENV}"}',
-                        name='pgBackRest [{#PBR_STANZA}]: posledná záloha je staršia ako {$PBR_BACKUP_MAX_AGE_H:"{#PBR_ENV}"} h', prio='HIGH',
-                        desc='Limit podľa prostredia: makro {$PBR_BACKUP_MAX_AGE_H:"prod"} atď.\nPozri log stanzy v dashboarde a Plánovač.')]),
-    dict(key='pgbr.stanza.full.age', vt='FLOAT', units='h', name='vek poslednej FULL zálohy', path='last_full_age_h',
-         nullable=True, desc='Hodiny od poslednej úspešnej full zálohy.',
+                        name='pgBackRest [{#PBR_STANZA}]: last backup is older than {$PBR_BACKUP_MAX_AGE_H:"{#PBR_ENV}"} h', prio='HIGH',
+                        desc='The limit depends on the environment: macro {$PBR_BACKUP_MAX_AGE_H:"prod"} etc.\nSee the stanza log and the Scheduler page in the dashboard.')]),
+    dict(key='pgbr.stanza.full.age', vt='FLOAT', units='h', name='age of the last FULL backup', path='last_full_age_h',
+         nullable=True, desc='Hours since the last successful full backup.',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.full.age[{#PBR_STANZA}])>{$PBR_FULL_MAX_AGE_H:"{#PBR_ENV}"}',
-                        name='pgBackRest [{#PBR_STANZA}]: FULL záloha staršia ako {$PBR_FULL_MAX_AGE_H:"{#PBR_ENV}"} h', prio='AVERAGE',
-                        desc='Bez čerstvej full rastie reťaz diff/incr a pri retention-full=2 aj riziko straty bodu obnovy.')]),
-    dict(key='pgbr.stanza.backup.failed', vt='UNSIGNED', name='posledná záloha zlyhala', path='last_backup_failed',
-         desc='1 = posledný pokus o zálohu skončil chybou (staršia úspešná záloha môže existovať).',
+                        name='pgBackRest [{#PBR_STANZA}]: FULL backup is older than {$PBR_FULL_MAX_AGE_H:"{#PBR_ENV}"} h', prio='AVERAGE',
+                        desc='Without a recent full backup the diff/incr chain keeps growing, which slows down a restore and raises the risk of losing recovery points.')]),
+    dict(key='pgbr.stanza.backup.failed', vt='UNSIGNED', name='last backup failed', path='last_backup_failed',
+         desc='1 = the last backup attempt ended with an error (an older successful backup may exist).',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.backup.failed[{#PBR_STANZA}])=1',
-                        name='pgBackRest [{#PBR_STANZA}]: posledná záloha zlyhala', prio='AVERAGE',
-                        desc='Pozri log stanzy v dashboarde (sekcia Posledné logy).')]),
-    dict(key='pgbr.stanza.backup.anomaly', vt='UNSIGNED', name='nezvyčajná posledná záloha', path='backup_anomaly',
-         desc='1 = najnovšia úspešná záloha je výrazne väčšia / dlhšia (alebo full výrazne menší) ako medián\n'
-              'posledných 10 záloh toho istého typu. Dôvod je v item „nezvyčajná záloha — dôvod“.',
+                        name='pgBackRest [{#PBR_STANZA}]: last backup failed', prio='AVERAGE',
+                        desc='See the stanza log in the dashboard (Latest stanza logs).')]),
+    dict(key='pgbr.stanza.backup.anomaly', vt='UNSIGNED', name='unusual last backup', path='backup_anomaly',
+         desc='1 = the latest successful backup is much larger or longer (or a full much smaller) than the median\n'
+              'of the last 10 backups of the same type. The reason is in the item "unusual backup — reason".',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.backup.anomaly[{#PBR_STANZA}])=1',
-                        name='pgBackRest [{#PBR_STANZA}]: nezvyčajná záloha (veľkosť alebo trvanie)', prio='WARNING',
-                        desc='Záloha sa podarila, ale jej veľkosť alebo trvanie sa výrazne líši od bežných hodnôt:\n'
-                             'veľký import, rast tabuľky, pomalý disk/sieť, alebo podozrivo malý full.\n'
-                             'Detail stanzy -> História záloh (zvýraznený riadok).')]),
-    dict(key='pgbr.stanza.backup.anomaly.text', vt='CHAR', name='nezvyčajná záloha — dôvod', path='backup_anomaly_text',
-         nullable='empty', desc='Prečo je najnovšia záloha nezvyčajná (prázdne = v poriadku).'),
-    dict(key='pgbr.stanza.stale', vt='UNSIGNED', name='záloha zastaraná podľa plánu', path='stale',
-         desc='1 = status OK, ale od poslednej úspešnej zálohy ubehlo viac ako 2× najdlhšia očakávaná medzera\nmedzi zálohami (všetky plány stanzy dokopy) + 30 min — plán sa nespúšťa, stanza vypnutá, …\nNehlási sa, kým záloha beží alebo je stanza v údržbe. Nezávisí od makier — počíta dashboard.',
+                        name='pgBackRest [{#PBR_STANZA}]: unusual backup (size or duration)', prio='WARNING',
+                        desc='The backup succeeded, but its size or duration differs a lot from the usual values:\n'
+                             'large import, table growth, slow disk or network, or a suspiciously small full.\n'
+                             'Stanza details -> Backup history (highlighted row).')]),
+    dict(key='pgbr.stanza.backup.anomaly.text', vt='CHAR', name='unusual backup — reason', path='backup_anomaly_text',
+         nullable='empty', desc='Why the latest backup is unusual (empty = nothing unusual).'),
+    dict(key='pgbr.stanza.stale', vt='UNSIGNED', name='backup stale according to the schedule', path='stale',
+         desc='1 = status is OK, but more than 2× the longest expected gap between backups (all schedules\nof the stanza together) + 30 min has passed since the last successful backup.\nNot reported while a backup is running or the stanza is in maintenance, nor without a schedule.\nComputed by the dashboard, independent of the macros.',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.stale[{#PBR_STANZA}])=1',
-                        name='pgBackRest [{#PBR_STANZA}]: zálohy nebežia podľa plánu', prio='WARNING',
-                        desc='Posledná úspešná záloha je staršia, ako plán predpokladá. Skontroluj Plánovač a log.')]),
-    dict(key='pgbr.stanza.maintenance', vt='UNSIGNED', name='v režime údržby', path='maintenance',
-         desc='1 = stanza je v dashboarde v režime údržby (migrácia, odstávka DB): plánované zálohy\n'
-              'a verify sa nespúšťajú a ostatné triggery stanzy mlčia. Údržba má vždy koniec (najviac 30 dní).',
+                        name='pgBackRest [{#PBR_STANZA}]: backups are not running on schedule', prio='WARNING',
+                        desc='The last successful backup is older than the schedule expects. Check the Scheduler page and the log.')]),
+    dict(key='pgbr.stanza.maintenance', vt='UNSIGNED', name='in maintenance', path='maintenance',
+         desc='1 = the stanza is in maintenance in the dashboard (migration, DB downtime): scheduled backups\n'
+              'and verify do not start and other triggers of the stanza stay silent. Maintenance always ends (30 days at most).',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.maintenance[{#PBR_STANZA}])=1',
-                        name='pgBackRest [{#PBR_STANZA}]: stanza v režime údržby', prio='INFO',
+                        name='pgBackRest [{#PBR_STANZA}]: stanza is in maintenance', prio='INFO',
                         in_maintenance_too=True,
-                        desc='Zapnuté v dashboarde (detail stanzy -> Údržba). Kto a prečo: Audit, akcia maintenance.\n'
-                             'Kým trvá, ostatné triggery tejto stanzy sú potlačené.')]),
-    dict(key='pgbr.stanza.backup.running', vt='UNSIGNED', name='záloha práve beží', path='backup_running',
-         desc='1 = pre stanzu beží pgbackrest backup.'),
-    dict(key='pgbr.stanza.backup.count', vt='UNSIGNED', name='počet záloh v repozitári', path='count_total',
-         desc='Celkový počet záloh (full + diff + incr) podľa retencie.'),
-    dict(key='pgbr.stanza.backup.size', vt='UNSIGNED', units='B', name='veľkosť poslednej zálohy', path='last_backup_size_b',
-         desc='Veľkosť poslednej úspešnej zálohy (delta — čo záloha reálne zapísala).'),
-    dict(key='pgbr.stanza.wal.age', vt='FLOAT', units='s', name='vek posledného archivovaného WAL', path='wal_last_archive_age_s',
-         nullable=True, desc='Sekundy od posledného WAL segmentu v repozitári (mtime súboru).\nNeprodukčná nečinná DB WAL negeneruje — limit je preto per prostredie.',
+                        desc='Started in the dashboard (stanza details -> Maintenance). Who and why: Audit, action maintenance.\n'
+                             'Until it ends, the other triggers of this stanza are suppressed.')]),
+    dict(key='pgbr.stanza.backup.running', vt='UNSIGNED', name='backup running', path='backup_running',
+         desc='1 = pgbackrest backup is running for the stanza.'),
+    dict(key='pgbr.stanza.backup.count', vt='UNSIGNED', name='number of backups in the repository', path='count_total',
+         desc='Total number of backups kept by retention (full + diff + incr).'),
+    dict(key='pgbr.stanza.backup.size', vt='UNSIGNED', units='B', name='size of the last backup', path='last_backup_size_b',
+         desc='Size of the last successful backup (delta — what the backup actually copied).'),
+    dict(key='pgbr.stanza.wal.age', vt='FLOAT', units='s', name='age of the last archived WAL', path='wal_last_archive_age_s',
+         nullable=True, desc='Seconds since the last WAL segment in the repository (file mtime).\nAn idle non-production DB generates no WAL, so the limit depends on the environment.',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.wal.age[{#PBR_STANZA}])>{$PBR_WAL_MAX_AGE_S:"{#PBR_ENV}"}',
-                        name='pgBackRest [{#PBR_STANZA}]: žiadny nový WAL viac ako {$PBR_WAL_MAX_AGE_S:"{#PBR_ENV}"} s', prio='HIGH',
-                        desc='archive-push na DB serveri zaostáva alebo zlyháva — bod obnovy (PITR) zaostáva.\nNa DB: pgbackrest --stanza=X check, log archive-push, archive_command v PostgreSQL.')]),
+                        name='pgBackRest [{#PBR_STANZA}]: no new WAL for more than {$PBR_WAL_MAX_AGE_S:"{#PBR_ENV}"} s', prio='HIGH',
+                        desc='archive-push on the DB server is lagging or failing — the recovery point (PITR) falls behind.\nOn the DB server: pgbackrest --stanza=X check, the archive-push log, archive_command in PostgreSQL.')]),
     dict(key='pgbr.stanza.verify.status', vt='CHAR', name='verify status', path='verify_status',
-         desc='OK / ERROR / NEVER — výsledok posledného týždenného pgbackrest verify.',
+         desc='OK / ERROR / NEVER — result of the last pgbackrest verify.',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.verify.status[{#PBR_STANZA}])="ERROR"',
-                        name='pgBackRest [{#PBR_STANZA}]: verify našiel chybu v zálohách', prio='HIGH',
-                        desc='pgbackrest verify zistil poškodené súbory v repozitári. Log: Dashboard -> stanza -> Posledné logy -> Verify.')]),
-    dict(key='pgbr.stanza.verify.age', vt='FLOAT', units='h', name='vek posledného verify', path='verify_age_h',
-         nullable=True, desc='Hodiny od posledného verify (pri AUTO_PLANS=1 beží automaticky každú nedeľu).',
+                        name='pgBackRest [{#PBR_STANZA}]: verify found an error in the backups', prio='HIGH',
+                        desc='pgbackrest verify found damaged files in the repository. Log: Dashboard -> stanza -> Latest stanza logs -> Verify.')]),
+    dict(key='pgbr.stanza.verify.age', vt='FLOAT', units='h', name='age of the last verify', path='verify_age_h',
+         nullable=True, desc='Hours since the last verify (runs every Sunday with AUTO_PLANS=1).',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.verify.age[{#PBR_STANZA}])>{$PBR_VERIFY_MAX_AGE_H}',
-                        name='pgBackRest [{#PBR_STANZA}]: verify nebežal viac ako {$PBR_VERIFY_MAX_AGE_H} h', prio='WARNING',
-                        desc='Týždenný verify sa nespustil (dashboard nebežal, stanza bola celý čas obsadená). '
-                             'S AUTO_PLANS=0 ho treba spúšťať ručne.')]),
+                        name='pgBackRest [{#PBR_STANZA}]: verify has not run for more than {$PBR_VERIFY_MAX_AGE_H} h', prio='WARNING',
+                        desc='The weekly verify did not start (dashboard was down, stanza was busy the whole time). '
+                             'With AUTO_PLANS=0 it has to be started by hand.')]),
 ]
 
 MACROS = [
-    ('{$PBR_BACKUP_MAX_AGE_H}', '48', 'Max. vek poslednej úspešnej zálohy (h) — default pre neprodukčné prostredia.'),
-    ('{$PBR_BACKUP_MAX_AGE_H:"prod"}', '26', 'Max. vek poslednej úspešnej zálohy (h) pre prod.'),
-    ('{$PBR_FULL_MAX_AGE_H}', '200', 'Max. vek FULL zálohy (h) — full 1× týždenne + rezerva.'),
-    ('{$PBR_WAL_MAX_AGE_S}', '86400', 'Max. vek posledného WAL (s) — neprodukčné DB môžu byť nečinné.'),
-    ('{$PBR_WAL_MAX_AGE_S:"prod"}', '10800', 'Max. vek posledného WAL (s) pre prod — INCR každé 2 h + 1 h rezerva '
-     '(nečinná DB v noci WAL negeneruje, každá záloha áno). Zlyhávajúci archive-push hlási aj check každých 5 min.'),
-    ('{$PBR_VERIFY_MAX_AGE_H}', '192', 'Max. vek posledného verify (h) — týždenný + 1 deň.'),
-    ('{$PBR_DISK_PCT_WARN}', '80', 'Obsadenosť repozitára — warning (%).'),
-    ('{$PBR_DISK_PCT_HIGH}', '90', 'Obsadenosť repozitára — high (%).'),
-    ('{$PBR_DISK_DAYS_WARN}', '30', 'Odhad zaplnenia repozitára — warning (dni).'),
-    ('{$PBR_DISK_DAYS_HIGH}', '14', 'Odhad zaplnenia repozitára — high (dni).'),
-    ('{$PBR_DATA_BACKUP_MAX_AGE_H}', '48', 'Max. vek zálohy data/ dashboardu (h) — denná + rezerva.'),
-    ('{$PBR_LDAP_CERT_DAYS_WARN}', '30', 'Certifikát DC — warning (dni do expirácie).'),
-    ('{$PBR_LDAP_CERT_DAYS_HIGH}', '7', 'Certifikát DC — high (dni do expirácie).'),
-    ('{$PBR_LOGIN_FAILED_WARN}', '20', 'Neúspešné prihlásenia za 5 min — warning.'),
-    ('{$PBR_LOGIN_BLOCKED_WARN}', '1', 'Prihlásenia odmietnuté limitom (429) za 5 min — warning.'),
+    ('{$PBR_BACKUP_MAX_AGE_H}', '48', 'Max. age of the last successful backup (h) — default for non-production environments.'),
+    ('{$PBR_BACKUP_MAX_AGE_H:"prod"}', '26', 'Max. age of the last successful backup (h) for prod.'),
+    ('{$PBR_FULL_MAX_AGE_H}', '200', 'Max. age of a FULL backup (h) — weekly full + margin.'),
+    ('{$PBR_WAL_MAX_AGE_S}', '86400', 'Max. age of the last WAL (s) — non-production DBs may be idle.'),
+    ('{$PBR_WAL_MAX_AGE_S:"prod"}', '10800', 'Max. age of the last WAL (s) for prod — INCR every 2 h + 1 h margin '
+     '(an idle DB generates no WAL, but every backup does). The 5-min check also reports a failing archive-push.'),
+    ('{$PBR_VERIFY_MAX_AGE_H}', '192', 'Max. age of the last verify (h) — weekly + 1 day.'),
+    ('{$PBR_DISK_PCT_WARN}', '80', 'Repository usage — warning (%).'),
+    ('{$PBR_DISK_PCT_HIGH}', '90', 'Repository usage — high (%).'),
+    ('{$PBR_DISK_DAYS_WARN}', '30', 'Repository full estimate — warning (days).'),
+    ('{$PBR_DISK_DAYS_HIGH}', '14', 'Repository full estimate — high (days).'),
+    ('{$PBR_DATA_BACKUP_MAX_AGE_H}', '48', 'Max. age of the dashboard data/ backup (h) — daily + margin.'),
+    ('{$PBR_LDAP_CERT_DAYS_WARN}', '30', 'DC certificate — warning (days until expiry).'),
+    ('{$PBR_LDAP_CERT_DAYS_HIGH}', '7', 'DC certificate — high (days until expiry).'),
+    ('{$PBR_LOGIN_FAILED_WARN}', '20', 'Failed sign-ins in 5 min — warning.'),
+    ('{$PBR_LOGIN_BLOCKED_WARN}', '1', 'Sign-ins rejected by the limit (429) in 5 min — warning.'),
 ]
 
 HEADERS = """          headers:
@@ -279,11 +279,11 @@ w("    - uuid: c65886d491bb4ca7968b1fd9ad59e2e8")
 w(f"      template: {q(T)}")
 w(f"      name: {q(T)}")
 w("      description: " + block("""
-Monitoring pgBackRest cez pgBackRest Dashboard /api/zabbix.
-LLD per stanza, limity podľa prostredia cez kontext makier {#PBR_ENV} (prod/test/devl/qa/ta).
-Token ide v hlavičke X-Auth-Token (nie v URL — tá končí v access logoch).
-Na hoste nastav {$PBR_URL} (napr. https://pgbackrest.example.com) a {$PBR_TOKEN} (Secret text).
-Zdroj: repo pgbackrest, zabbix/pgbackrest_dashboard_template.yaml.
+Monitors pgBackRest through the pgBackRest Dashboard endpoint /api/zabbix.
+Stanzas are discovered automatically; limits per environment use macro context {#PBR_ENV} (prod/test/devl/qa/ta).
+The token is sent in the X-Auth-Token header (not in the URL, which ends up in access logs).
+On the host set {$PBR_URL} (e.g. https://pgbackrest.example.com) and {$PBR_TOKEN} (Secret text).
+Source: https://github.com/lollko/pgbackrest-gui
 """, 8))
 w("      groups:")
 w("        - name: pgBackRest")
@@ -305,11 +305,11 @@ w("              value: raw")
 w("          triggers:")
 w(f"            - uuid: {uid('trg nodata')}")
 w(f"              expression: 'nodata(/{T}/pgbr.raw.json,20m)=1'")
-w("              name: 'pgBackRest: dashboard neodpovedá 20 min'")
+w("              name: 'pgBackRest: dashboard has not responded for 20 min'")
 w("              priority: HIGH")
 w("              description: " + block("""
-/api/zabbix nevrátil dáta 20 min — služba pgbrdashboard nebeží, HAProxy/sieť, alebo zlý token (401).
-Na serveri: systemctl status pgbrdashboard; curl -s http://127.0.0.1:8080/healthz
+/api/zabbix returned no data for 20 min — the pgbrdashboard service is down, proxy or network problem, or a wrong token (401).
+On the server: systemctl status pgbrdashboard; curl -s http://127.0.0.1:8080/healthz
 """, 16))
 for key, name, path, vt, units, desc, nullable, trigs in GLOBAL_ITEMS:
     w(f"        - uuid: {uid('item ' + key)}")

@@ -5,7 +5,7 @@ A web dashboard for monitoring and scheduling PostgreSQL backups made with
 (repository) host and uses the `pgbackrest` binary installed there.
 
 > The interface is in **English** and **Slovak** (switch in the top bar, default set by
-> `UI_LANG`). Code comments, service logs and the Zabbix template are in Slovak.
+> `UI_LANG`). Code comments and service logs are in Slovak.
 > This is an independent project, not affiliated with pgBackRest.
 
 ![Backup overview with status, backup age and timeline](docs/screenshots/overview.png)
@@ -74,10 +74,10 @@ Download the package and its `.sha256` file from
 [Releases](https://github.com/lollko/pgbackrest-gui/releases), then:
 
 ```bash
-sha256sum -c pgbrdashboard-1.1.0.tar.gz.sha256
-mkdir pgbrdashboard-1.1.0
-tar xzf pgbrdashboard-1.1.0.tar.gz -C pgbrdashboard-1.1.0
-sudo bash pgbrdashboard-1.1.0/deploy/install.sh
+sha256sum -c pgbrdashboard-1.2.0.tar.gz.sha256
+mkdir pgbrdashboard-1.2.0
+tar xzf pgbrdashboard-1.2.0.tar.gz -C pgbrdashboard-1.2.0
+sudo bash pgbrdashboard-1.2.0/deploy/install.sh
 ```
 
 The installer asks for the admin password, generates the secrets, installs
@@ -124,7 +124,7 @@ Run `bash deploy/setup-server.sh` once as root. It creates the unprivileged
 version, checks its health and rolls back on failure:
 
 ```bash
-sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.1.1.tar.gz
+sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.2.1.tar.gz
 ```
 
 ## Stanza environments
@@ -151,7 +151,7 @@ cd dashboard
 ### Release
 
 Update `dashboard/VERSION` and `CHANGELOG.md`, then push a matching tag
-(`v1.1.1`). GitHub Actions tests the installation, upgrade and rollback on a
+(`v1.2.1`). GitHub Actions tests the installation, upgrade and rollback on a
 clean machine and publishes the package.
 
 ## License

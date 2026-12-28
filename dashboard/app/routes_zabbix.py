@@ -7,6 +7,7 @@ from flask import Blueprint, jsonify
 
 import capacity
 import data_backup
+import i18n
 import ldap_health
 import login_guard
 import maintenance
@@ -32,6 +33,11 @@ def _last_of_type(backups, btype, now):
 
 def _hours(seconds):
     return round(seconds / 3600, 2) if seconds else None
+
+
+def _text(msg):
+    """Hláška (aj viac spojených „; “) v jazyku odpovede; bez cookie platí UI_LANG."""
+    return '; '.join(i18n.localize(m) for m in msg.split('; ')) if msg else None
 
 
 def _parse_duration(s):
@@ -73,7 +79,7 @@ def zabbix_metrics():
         "data_backup_ok": 0 if db.get('ok') is False else 1,
         "ldap_enabled": 1 if ldap else 0,
         "ldap_ok": (1 if ldap.get('ok') else 0) if ldap and ldap.get('checked_age_s') is not None else None,
-        "ldap_error": ldap.get('error'),
+        "ldap_error": _text(ldap.get('error')),
         "ldap_cert_days_left": ldap.get('cert_days_left'),
         "ldap_checked_age_s": ldap.get('checked_age_s'),
         # neúspešné / zablokované (429) prihlásenia za 5 min (v pamäti webu)
@@ -138,7 +144,7 @@ def zabbix_metrics():
             "has_full_schedule":        1 if "full" in sched_types else 0,
             # nezvyčajná najnovšia záloha (veľkosť / trvanie voči bežným) — anomaly_logic
             "backup_anomaly":           1 if d.get("anomaly") else 0,
-            "backup_anomaly_text":      "; ".join((d.get("anomaly") or {}).get("reasons", [])) or None,
+            "backup_anomaly_text":      _text("; ".join((d.get("anomaly") or {}).get("reasons", []))),
             "has_diff_schedule":        1 if "diff" in sched_types else 0,
             "has_incr_schedule":        1 if "incr" in sched_types else 0,
             "rpo_minutes":              rpo_minutes,
@@ -158,6 +164,7 @@ def zabbix_metrics():
             # version check (pgbackrest check každých 5 min) — kľúče z pôvodného template
             **zabbix_fields(version_health.get(name), now),
         }
+        out["stanzas"][name]["version_error"] = _text(out["stanzas"][name]["version_error"])
 
     return jsonify(out)
 

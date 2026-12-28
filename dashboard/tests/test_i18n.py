@@ -252,3 +252,33 @@ def test_guides_have_same_structure_and_commands():
     # ostatné <code> (cesty, parametre) — poradie sa v preklade môže líšiť
     assert Counter(re.findall(r'<code>([^<]*)</code>', re.sub(r'<pre.*?</pre>', '', sk, flags=re.S))) \
         == Counter(re.findall(r'<code>([^<]*)</code>', re.sub(r'<pre.*?</pre>', '', en, flags=re.S)))
+
+
+# ---- Zabbix ----
+
+def test_zabbix_template_is_english():
+    src = read(APP_DIR, '..', '..', 'zabbix', 'pgbackrest_dashboard_template.yaml')
+    assert [ln for ln in src.splitlines() if SK.search(ln)] == []
+
+
+def test_zabbix_messages_follow_ui_lang(client, monkeypatch):
+    import auth
+    import routes_zabbix as rz
+    monkeypatch.setattr(auth, 'ZABBIX_API_TOKEN', 'tok')
+    monkeypatch.setattr(rz.ldap_health, 'status', lambda: {
+        'ok': False, 'checked_age_s': 5,
+        'error': 'ldaps://dc01: timeout; servisný účet sa nevie prihlásiť (heslo? zamknutý/vypnutý? expirované heslo?)'})
+    monkeypatch.setattr(rz, 'get_zabbix_metrics', lambda: {'overall_status': 'OK', 'stanzas': {'prod-pg01': {'anomaly': {
+        'reasons': ['trvala 2 h 0 min, bežne 10 min (12×) — pomalý disk, sieť alebo záťaž DB?']}}}})
+    monkeypatch.setattr(rz, 'load_version_health', lambda: {'prod-pg01': {
+        'ok': False, 'error': 'pgbackrest check trval viac ako 30s', 'error_kind': 'timeout', 'checked_at': 1}})
+
+    def texts():
+        d = client.get('/api/zabbix', headers={'X-Auth-Token': 'tok'}).get_json()
+        s = d['stanzas']['prod-pg01']
+        return [d['ldap_error'], s['backup_anomaly_text'], s['version_error']]
+    assert all(SK.search(t) for t in texts()[:2]) and 'trval' in texts()[2]
+    monkeypatch.setenv('UI_LANG', 'en')
+    en = texts()
+    assert not any(SK.search(t) or 'trval' in t for t in en), en
+    assert en[0].startswith('ldaps://dc01: timeout; ')

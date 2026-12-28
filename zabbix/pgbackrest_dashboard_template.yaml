@@ -8,11 +8,11 @@ zabbix_export:
       template: 'pgBackRest Dashboard'
       name: 'pgBackRest Dashboard'
       description: |
-        Monitoring pgBackRest cez pgBackRest Dashboard /api/zabbix.
-        LLD per stanza, limity podľa prostredia cez kontext makier {#PBR_ENV} (prod/test/devl/qa/ta).
-        Token ide v hlavičke X-Auth-Token (nie v URL — tá končí v access logoch).
-        Na hoste nastav {$PBR_URL} (napr. https://pgbackrest.example.com) a {$PBR_TOKEN} (Secret text).
-        Zdroj: repo pgbackrest, zabbix/pgbackrest_dashboard_template.yaml.
+        Monitors pgBackRest through the pgBackRest Dashboard endpoint /api/zabbix.
+        Stanzas are discovered automatically; limits per environment use macro context {#PBR_ENV} (prod/test/devl/qa/ta).
+        The token is sent in the X-Auth-Token header (not in the URL, which ends up in access logs).
+        On the host set {$PBR_URL} (e.g. https://pgbackrest.example.com) and {$PBR_TOKEN} (Secret text).
+        Source: https://github.com/lollko/pgbackrest-gui
       groups:
         - name: pgBackRest
       items:
@@ -35,20 +35,20 @@ zabbix_export:
           triggers:
             - uuid: 65e171cec59b454994e6f04fe543048f
               expression: 'nodata(/pgBackRest Dashboard/pgbr.raw.json,20m)=1'
-              name: 'pgBackRest: dashboard neodpovedá 20 min'
+              name: 'pgBackRest: dashboard has not responded for 20 min'
               priority: HIGH
               description: |
-                /api/zabbix nevrátil dáta 20 min — služba pgbrdashboard nebeží, HAProxy/sieť, alebo zlý token (401).
-                Na serveri: systemctl status pgbrdashboard; curl -s http://127.0.0.1:8080/healthz
+                /api/zabbix returned no data for 20 min — the pgbrdashboard service is down, proxy or network problem, or a wrong token (401).
+                On the server: systemctl status pgbrdashboard; curl -s http://127.0.0.1:8080/healthz
         - uuid: 1c94134b16f3481d81517afb90805964
-          name: 'pgBackRest: Celkový stav'
+          name: 'pgBackRest: Overall status'
           type: DEPENDENT
           key: pgbr.overall_status
           delay: '0'
           value_type: CHAR
           trends: '0'
           description: |
-            OK / ERROR — ERROR ak aspoň jedna stanza nemá úspešnú zálohu alebo zlyhala posledná.
+            OK / ERROR — ERROR when at least one stanza has no successful backup or its last backup failed.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -61,19 +61,19 @@ zabbix_export:
           triggers:
             - uuid: b8e14073c08c4edbb35e8f3c036f342b
               expression: 'last(/pgBackRest Dashboard/pgbr.overall_status)<>"OK"'
-              name: 'pgBackRest: aspoň jedna stanza je v chybe'
+              name: 'pgBackRest: at least one stanza has an error'
               priority: AVERAGE
               description: |
-                Detail per stanza v LLD položkách „status“ a „posledná záloha zlyhala“.
+                See the discovered items "status" and "last backup failed" of each stanza.
         - uuid: 0037abb174e842058665d24a5b1912f9
-          name: 'pgBackRest: Verzia dashboardu'
+          name: 'pgBackRest: Dashboard version'
           type: DEPENDENT
           key: pgbr.app_version
           delay: '0'
           value_type: CHAR
           trends: '0'
           description: |
-            Nasadená verzia pgBackRest Dashboardu (deploy/VERSION).
+            Deployed version of pgBackRest Dashboard.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -87,12 +87,12 @@ zabbix_export:
             - tag: component
               value: repository
         - uuid: b1ba364981cb488982db11479b3ec5c6
-          name: 'pgBackRest: pgbackrest binárka OK'
+          name: 'pgBackRest: pgbackrest binary OK'
           type: DEPENDENT
           key: pgbr.pgbackrest_ok
           delay: '0'
           description: |
-            1 = `pgbackrest version` na backup serveri prešiel.
+            1 = `pgbackrest version` succeeded on the backup server.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -105,17 +105,17 @@ zabbix_export:
           triggers:
             - uuid: 3b4e890829184c0482fada19d5fbea26
               expression: 'last(/pgBackRest Dashboard/pgbr.pgbackrest_ok)=0'
-              name: 'pgBackRest: binárka na backup serveri nefunguje'
+              name: 'pgBackRest: binary on the backup server does not work'
               priority: HIGH
               description: |
-                pgbackrest version zlyhal — chýba balík alebo je poškodený. Žiadna záloha nepobeží.
+                pgbackrest version failed — the package is missing or damaged. No backup will run.
         - uuid: 2845ff93defd45c3a75ad04c489b7657
-          name: 'pgBackRest: Repozitár pripojený'
+          name: 'pgBackRest: Repository mounted'
           type: DEPENDENT
           key: pgbr.repo_mount_ok
           delay: '0'
           description: |
-            1 = adresár repozitára (/var/lib/pgbackrest) existuje.
+            1 = the repository directory (/var/lib/pgbackrest) exists.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -128,19 +128,19 @@ zabbix_export:
           triggers:
             - uuid: 6e40d40cd1c94f7cb51826255663d8ff
               expression: 'last(/pgBackRest Dashboard/pgbr.repo_mount_ok)=0'
-              name: 'pgBackRest: repozitár nie je pripojený'
+              name: 'pgBackRest: repository is not mounted'
               priority: DISASTER
               description: |
-                Adresár repozitára chýba — disk/NFS nie je pripojený. Zálohy aj archivácia WAL zlyhávajú.
+                The repository directory is missing — the disk or NFS is not mounted. Backups and WAL archiving are failing.
         - uuid: 863852c7bacd47deadc53971a271e4bf
-          name: 'pgBackRest: Repozitár — obsadenosť disku'
+          name: 'pgBackRest: Repository — disk usage'
           type: DEPENDENT
           key: pgbr.repo_disk_percent
           delay: '0'
           value_type: FLOAT
           units: '%'
           description: |
-            Využitie disku repozitára.
+            Disk usage of the repository.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -157,25 +157,25 @@ zabbix_export:
           triggers:
             - uuid: 776d04907f434aadbf24ba4e3b280c57
               expression: 'last(/pgBackRest Dashboard/pgbr.repo_disk_percent)>{$PBR_DISK_PCT_WARN}'
-              name: 'pgBackRest: repozitár zaplnený nad {$PBR_DISK_PCT_WARN}%'
+              name: 'pgBackRest: repository is over {$PBR_DISK_PCT_WARN}% full'
               priority: WARNING
               description: |
-                Skontroluj retenciu (repo1-retention-full) a rast záloh.
+                Check retention (repo1-retention-full) and backup growth.
             - uuid: 89041484f97145988b9cf79c17c46e71
               expression: 'last(/pgBackRest Dashboard/pgbr.repo_disk_percent)>{$PBR_DISK_PCT_HIGH}'
-              name: 'pgBackRest: repozitár zaplnený nad {$PBR_DISK_PCT_HIGH}%'
+              name: 'pgBackRest: repository is over {$PBR_DISK_PCT_HIGH}% full'
               priority: HIGH
               description: |
-                Hrozí zlyhanie záloh aj archivácie WAL (archive-push na DB serveroch sa začne hromadiť).
+                Backups and WAL archiving may start failing (WAL would pile up on the DB servers).
         - uuid: c665a65da5684e4284c7f1542458e652
-          name: 'pgBackRest: Repozitár — voľné miesto'
+          name: 'pgBackRest: Repository — free space'
           type: DEPENDENT
           key: pgbr.repo_disk_free_gb
           delay: '0'
           value_type: FLOAT
           units: 'GB'
           description: |
-            Voľné miesto na disku repozitára.
+            Free space on the repository disk.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -190,14 +190,14 @@ zabbix_export:
             - tag: component
               value: repository
         - uuid: 39950205dde348ada0b229b496a4a616
-          name: 'pgBackRest: Repozitár — dni do zaplnenia (odhad)'
+          name: 'pgBackRest: Repository — days until full (estimate)'
           type: DEPENDENT
           key: pgbr.repo_disk_days_left
           delay: '0'
           value_type: FLOAT
           units: 'd'
           description: |
-            Odhad z trendu obsadeného miesta za 14 dní (hodinové vzorky data/capacity.jsonl). Bez hodnoty = miesto neubúda alebo je história kratšia ako deň.
+            Estimated from the 14-day trend of used space (hourly samples in data/capacity.jsonl). No value = free space is not shrinking or there is less than a day of history.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -214,23 +214,23 @@ zabbix_export:
           triggers:
             - uuid: f9f141e429d2474ab6c0d3896fa6adbd
               expression: 'last(/pgBackRest Dashboard/pgbr.repo_disk_days_left)<{$PBR_DISK_DAYS_WARN}'
-              name: 'pgBackRest: repozitár sa zaplní o menej ako {$PBR_DISK_DAYS_WARN} dní'
+              name: 'pgBackRest: repository will be full in less than {$PBR_DISK_DAYS_WARN} days'
               priority: WARNING
               description: |
-                Podľa trendu za 14 dní dôjde miesto. Dashboard -> Prehľad -> Kapacita: ktorá stanza rastie; skontroluj retenciu alebo zväčši disk.
+                Space will run out according to the 14-day trend. Dashboard -> Overview -> Repository capacity shows which stanza is growing; check retention or enlarge the disk.
             - uuid: e21e4d6871674da593327f9984f39f6d
               expression: 'last(/pgBackRest Dashboard/pgbr.repo_disk_days_left)<{$PBR_DISK_DAYS_HIGH}'
-              name: 'pgBackRest: repozitár sa zaplní o menej ako {$PBR_DISK_DAYS_HIGH} dní'
+              name: 'pgBackRest: repository will be full in less than {$PBR_DISK_DAYS_HIGH} days'
               priority: HIGH
               description: |
-                Po zaplnení zlyhajú zálohy aj archivácia WAL (archive-push na DB serveroch sa začne hromadiť).
+                Once it is full, backups and WAL archiving will fail (WAL will pile up on the DB servers).
         - uuid: 47114912b7364439b94f0d741f64202d
-          name: 'pgBackRest: Plánovač záloh beží'
+          name: 'pgBackRest: Backup scheduler running'
           type: DEPENDENT
           key: pgbr.scheduler_ok
           delay: '0'
           description: |
-            1 = plánovač posiela heartbeat (najviac 2 min starý).
+            1 = the scheduler sends a heartbeat (at most 2 min old).
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -243,18 +243,18 @@ zabbix_export:
           triggers:
             - uuid: 92d50825a31f46448f3c2518009a8994
               expression: 'last(/pgBackRest Dashboard/pgbr.scheduler_ok)=0'
-              name: 'pgBackRest: plánovač záloh nebeží'
+              name: 'pgBackRest: backup scheduler is not running'
               priority: HIGH
               description: |
-                Žiadne plánované zálohy, verify ani version check. Na serveri: systemctl status pgbrdashboard-scheduler; journalctl -u pgbrdashboard-scheduler -n 50
+                No scheduled backups, verify or version checks. On the server: systemctl status pgbrdashboard-scheduler; journalctl -u pgbrdashboard-scheduler -n 50
         - uuid: 3f1339a7ed454355acca001c5e88a2a2
-          name: 'pgBackRest: Plánovač — vek heartbeatu'
+          name: 'pgBackRest: Scheduler — heartbeat age'
           type: DEPENDENT
           key: pgbr.scheduler_heartbeat_age_s
           delay: '0'
           units: 's'
           description: |
-            Sekundy od posledného heartbeatu plánovača (každých 15 s).
+            Seconds since the last scheduler heartbeat (sent every 15 s).
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -269,14 +269,14 @@ zabbix_export:
             - tag: component
               value: repository
         - uuid: 9b11c6a2c10b49ee9ef63b9fcfbefff0
-          name: 'pgBackRest: Plánovač — režim'
+          name: 'pgBackRest: Scheduler — mode'
           type: DEPENDENT
           key: pgbr.scheduler_mode
           delay: '0'
           value_type: CHAR
           trends: '0'
           description: |
-            service = samostatná služba pgbrdashboard-scheduler, embedded = vo webe (pred prechodom).
+            service = separate pgbrdashboard-scheduler service, embedded = inside the web process.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -290,12 +290,12 @@ zabbix_export:
             - tag: component
               value: repository
         - uuid: e37e2a533f804b769c76e531a3394ac4
-          name: 'pgBackRest: Plánovač čaká na reštart s novou verziou'
+          name: 'pgBackRest: Scheduler waiting to restart with a new version'
           type: DEPENDENT
           key: pgbr.scheduler_pending_restart
           delay: '0'
           description: |
-            1 = nasadená nová verzia, plánovač sa reštartuje, keď nebude bežať záloha/verify.
+            1 = a new version is deployed; the scheduler restarts once no backup or verify is running.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -308,19 +308,19 @@ zabbix_export:
           triggers:
             - uuid: c13c5996bdb241cdb52831968736b052
               expression: 'min(/pgBackRest Dashboard/pgbr.scheduler_pending_restart,6h)=1'
-              name: 'pgBackRest: plánovač 6 h čaká na reštart s novou verziou'
+              name: 'pgBackRest: scheduler has been waiting 6 h to restart with a new version'
               priority: WARNING
               description: |
-                Stále beží nejaká jeho pgbackrest úloha (dlhá full/verify?). Beží stará verzia plánovača. Ručne: systemctl restart pgbrdashboard-scheduler (preruší bežiace zálohy).
+                One of its pgbackrest jobs is still running (long full or verify?). The old scheduler version is active. By hand: systemctl restart pgbrdashboard-scheduler (interrupts running backups).
         - uuid: 7bf09f7b37624b0995c75b9c23c9c3fa
-          name: 'pgBackRest: Záloha data/ — vek'
+          name: 'pgBackRest: data/ backup — age'
           type: DEPENDENT
           key: pgbr.data_backup_age_h
           delay: '0'
           value_type: FLOAT
           units: 'h'
           description: |
-            Hodiny od poslednej zálohy /opt/pgbrdashboard/data (plány, verify história, audit) — denne 00:45.
+            Hours since the last backup of /opt/pgbrdashboard/data (schedules, verify history, audit) — daily at 00:45.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -337,17 +337,17 @@ zabbix_export:
           triggers:
             - uuid: 7d2a69e0a22e49d8ac743e6ffce0d31c
               expression: 'last(/pgBackRest Dashboard/pgbr.data_backup_age_h)>{$PBR_DATA_BACKUP_MAX_AGE_H}'
-              name: 'pgBackRest: záloha data/ dashboardu staršia ako {$PBR_DATA_BACKUP_MAX_AGE_H} h'
+              name: 'pgBackRest: backup of the dashboard data/ is older than {$PBR_DATA_BACKUP_MAX_AGE_H} h'
               priority: WARNING
               description: |
-                Denná záloha plánov, histórie verify a auditu nebeží alebo zlyháva (DATA_BACKUP_DIR). journalctl -u pgbrdashboard-scheduler | grep DATA-BACKUP
+                The daily backup of schedules, verify history and audit is not running or fails (DATA_BACKUP_DIR). journalctl -u pgbrdashboard-scheduler | grep DATA-BACKUP
         - uuid: 01b423a3317949be9dabce6c9d8d1f54
-          name: 'pgBackRest: Záloha data/ — posledná OK'
+          name: 'pgBackRest: data/ backup — last one OK'
           type: DEPENDENT
           key: pgbr.data_backup_ok
           delay: '0'
           description: |
-            0 = posledný pokus o zálohu data/ zlyhal.
+            0 = the last attempt to back up data/ failed.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -360,17 +360,17 @@ zabbix_export:
           triggers:
             - uuid: 64db1e86b53344a78a8856b32b105693
               expression: 'last(/pgBackRest Dashboard/pgbr.data_backup_ok)=0'
-              name: 'pgBackRest: záloha data/ dashboardu zlyhala'
+              name: 'pgBackRest: backup of the dashboard data/ failed'
               priority: WARNING
               description: |
-                Plný disk alebo práva na DATA_BACKUP_DIR. journalctl -u pgbrdashboard-scheduler | grep DATA-BACKUP
+                Full disk or missing permissions on DATA_BACKUP_DIR. journalctl -u pgbrdashboard-scheduler | grep DATA-BACKUP
         - uuid: 37397c92fbfd4d5fbfce10bea0a5b582
-          name: 'pgBackRest: AD prihlásenie funguje'
+          name: 'pgBackRest: AD sign-in works'
           type: DEPENDENT
           key: pgbr.ldap_ok
           delay: '0'
           description: |
-            1 = certifikát DC platný a servisný účet sa prihlási (kontrola každých 10 min). Bez LDAP žiadne dáta.
+            1 = the DC certificate is valid and the service account can sign in (checked every 10 min). No data without LDAP.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -387,19 +387,19 @@ zabbix_export:
           triggers:
             - uuid: a0d22f02232e4fa595b6bad98f67605f
               expression: 'last(/pgBackRest Dashboard/pgbr.ldap_ok)=0'
-              name: 'pgBackRest: prihlásenie cez AD nefunguje'
+              name: 'pgBackRest: AD sign-in does not work'
               priority: HIGH
               description: |
-                Detail v položke „AD — chyba“. Časté príčiny: expirovaný/nedôveryhodný certifikát DC, zamknutý alebo vypnutý servisný účet, expirované heslo servisného účtu. Núdzový lokálny účet funguje.
+                See the item "AD — error". Common causes: expired or untrusted DC certificate, locked or disabled service account, expired service account password. The local emergency account still works.
         - uuid: ebea87afe4db4be1a08c4380ab6ffa24
-          name: 'pgBackRest: AD — chyba'
+          name: 'pgBackRest: AD — error'
           type: DEPENDENT
           key: pgbr.ldap_error
           delay: '0'
           value_type: CHAR
           trends: '0'
           description: |
-            Chyba poslednej kontroly AD (prázdne = OK).
+            Error from the last AD check (empty = OK).
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -413,13 +413,13 @@ zabbix_export:
             - tag: component
               value: repository
         - uuid: cbc6d90964b24733ba016127b3373a41
-          name: 'pgBackRest: AD — dni do expirácie certifikátu DC'
+          name: 'pgBackRest: AD — days until the DC certificate expires'
           type: DEPENDENT
           key: pgbr.ldap_cert_days_left
           delay: '0'
           units: 'd'
           description: |
-            Najmenší počet dní platnosti certifikátu spomedzi DC v LDAP_URL.
+            Lowest number of days of certificate validity among the DCs in LDAP_URL.
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -436,23 +436,23 @@ zabbix_export:
           triggers:
             - uuid: f4511fb3478d42a1b0e46fcf138d4848
               expression: 'last(/pgBackRest Dashboard/pgbr.ldap_cert_days_left)<{$PBR_LDAP_CERT_DAYS_WARN}'
-              name: 'pgBackRest: certifikát DC expiruje o menej ako {$PBR_LDAP_CERT_DAYS_WARN} dní'
+              name: 'pgBackRest: DC certificate expires in less than {$PBR_LDAP_CERT_DAYS_WARN} days'
               priority: WARNING
               description: |
-                Obnov certifikát DC (auto-enrollment / interná CA), inak prestane fungovať LDAPS.
+                Renew the DC certificate (auto-enrollment / internal CA), otherwise LDAPS will stop working.
             - uuid: 8aa993c91684482f9d50fb0de8d5d9e9
               expression: 'last(/pgBackRest Dashboard/pgbr.ldap_cert_days_left)<{$PBR_LDAP_CERT_DAYS_HIGH}'
-              name: 'pgBackRest: certifikát DC expiruje o menej ako {$PBR_LDAP_CERT_DAYS_HIGH} dní'
+              name: 'pgBackRest: DC certificate expires in less than {$PBR_LDAP_CERT_DAYS_HIGH} days'
               priority: HIGH
               description: |
-                Po expirácii sa nikto neprihlási cez AD (len núdzový lokálny účet).
+                After it expires nobody can sign in with AD (only the local emergency account).
         - uuid: 47a813a32d444644810fd214ffcf7c75
-          name: 'pgBackRest: Neúspešné prihlásenia za 5 min'
+          name: 'pgBackRest: Failed sign-ins in 5 min'
           type: DEPENDENT
           key: pgbr.login_failed_5m
           delay: '0'
           description: |
-            Počet zlých mien/hesiel na /login za posledných 5 min (počítadlo v pamäti webu — reštart webu ho vynuluje).
+            Wrong usernames or passwords on /login in the last 5 min (counter in web process memory, reset by a restart).
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -465,17 +465,17 @@ zabbix_export:
           triggers:
             - uuid: e3486c5f32e7444d8e8363d9ededf1b1
               expression: 'last(/pgBackRest Dashboard/pgbr.login_failed_5m)>={$PBR_LOGIN_FAILED_WARN}'
-              name: 'pgBackRest: aspoň {$PBR_LOGIN_FAILED_WARN} neúspešných prihlásení za 5 min'
+              name: 'pgBackRest: at least {$PBR_LOGIN_FAILED_WARN} failed sign-ins in 5 min'
               priority: WARNING
               description: |
-                Možné hádanie hesiel. Dashboard -> Audit, filter prihlásenia / výsledok odmietnuté: ktorý účet a ktorá IP klienta; journalctl -u pgbrdashboard | grep auth.login | grep denied
+                Possible password guessing. Dashboard -> Audit, filter sign-ins / result denied: which account and which client IP; journalctl -u pgbrdashboard | grep auth.login | grep denied
         - uuid: 8d1531c4f9da464cb543920dd73fc2f9
-          name: 'pgBackRest: Zablokované prihlásenia (429) za 5 min'
+          name: 'pgBackRest: Blocked sign-ins (429) in 5 min'
           type: DEPENDENT
           key: pgbr.login_blocked_5m
           delay: '0'
           description: |
-            Počet pokusov o prihlásenie odmietnutých limitom (HTTP 429) za posledných 5 min (počítadlo v pamäti webu — reštart webu ho vynuluje).
+            Sign-in attempts rejected by the rate limit (HTTP 429) in the last 5 min (counter in web process memory, reset by a restart).
           preprocessing:
             - type: JSONPATH
               parameters:
@@ -488,10 +488,10 @@ zabbix_export:
           triggers:
             - uuid: ba7fb9a932fb44e0a99aad15e067e561
               expression: 'last(/pgBackRest Dashboard/pgbr.login_blocked_5m)>={$PBR_LOGIN_BLOCKED_WARN}'
-              name: 'pgBackRest: niekto narazil na limit prihlásenia'
+              name: 'pgBackRest: someone hit the sign-in limit'
               priority: WARNING
               description: |
-                Limit 10 zlých pokusov/min na meno a IP alebo 30/min na IP. Dashboard -> Audit, výsledok rate limit (do súboru najviac 1 záznam na klienta za 10 min); vzorka v journale (najviac 1 riadok/s, preskočené v poli journal_suppressed, celkový počet = táto položka): journalctl -u pgbrdashboard | grep auth.login | grep rate_limited
+                Limit: 10 failed attempts/min per username and IP, or 30/min per IP. Dashboard -> Audit, result rate limit (at most 1 record per client in 10 min); a sample is in the journal (at most 1 line/s, skipped ones in journal_suppressed, the total is this item): journalctl -u pgbrdashboard | grep auth.login | grep rate_limited
       discovery_rules:
         - uuid: 00855793594940318d0e0d13d51cb2d1
           name: 'pgBackRest stanza discovery'
@@ -506,16 +506,16 @@ zabbix_export:
               value: '{$PBR_TOKEN}'
           item_prototypes:
             - uuid: 3ac9770e12134cefab1e8733cfb8a56c
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: vek posledného version checku (s)'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: age of the last version check (s)'
               type: DEPENDENT
               key: 'pgbr.stanza.version.checked.age[{#PBR_STANZA}]'
               delay: '0'
               value_type: FLOAT
               units: 's'
               description: |
-                Koľko sekúnd uplynulo od posledného pgbackrest check behu.
-                Beh je naplánovaný každých 5 min, hodnota by mala byť < 360s.
-                Ak stúpa nad 1h, scheduler nefunguje.
+                Seconds since the last pgbackrest check run.
+                It runs every 5 min, so the value should be < 360s.
+                Above 1h the scheduler is not working.
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -534,12 +534,12 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 767714c7ade54b22a439f69132049a6f
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.version.checked.age[{#PBR_STANZA}])>3600 and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: version check scheduler nebežal viac ako 1h'
+                  name: 'pgBackRest [{#PBR_STANZA}]: version check has not run for more than 1h'
                   priority: WARNING
                   description: |
-                    Version check má bežať každých 5 min. Ak sa nezaznamenal viac ako 60 min,
-                    APScheduler v dashboarde spadol alebo run_version_health_checks() má výnimku.
-                    Skontroluj: journalctl -u pgbrdashboard | grep VERSION-CHECK
+                    The version check should run every 5 min. If none was recorded for over 60 min,
+                    the dashboard scheduler has stopped or run_version_health_checks() raises an exception.
+                    Check: journalctl -u pgbrdashboard -u pgbrdashboard-scheduler | grep VERSION-CHECK
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
@@ -551,12 +551,12 @@ zabbix_export:
               value_type: TEXT
               trends: '0'
               description: |
-                Kategória zlyhania pgbackrest check:
-                  version_mismatch - rôzne verzie pgbackrest na backup a DB
-                  connection - nemožno sa pripojiť na DB (SSH, sieť, host key)
-                  timeout - check trval viac ako 30s
-                  other - iná chyba (pozri version.error_msg)
-                  prázdne = OK
+                Failure category of pgbackrest check:
+                  version_mismatch - different pgbackrest versions on the backup and DB server
+                  connection - cannot connect to the DB server (SSH, network, host key)
+                  timeout - the check took more than 30s
+                  other - other error (see version.error_msg)
+                  empty = OK
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -579,7 +579,7 @@ zabbix_export:
               value_type: TEXT
               trends: '0'
               description: |
-                Textový popis zlyhania z pgbackrest check (pre debugging).
+                Failure message from pgbackrest check (for debugging).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -600,9 +600,9 @@ zabbix_export:
               key: 'pgbr.stanza.version.ok[{#PBR_STANZA}]'
               delay: '0'
               description: |
-                Výsledok periodického `pgbackrest check --stanza=X` (každých 5 min).
-                1 = OK (verzie na backup serveri a DB sedia, spojenie funguje)
-                0 = FAIL (version mismatch, connection error, alebo timeout)
+                Result of the periodic `pgbackrest check --stanza=X` (every 5 min).
+                1 = OK (versions on the backup and DB server match, the connection works)
+                0 = FAIL (version mismatch, connection error or timeout)
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -621,17 +621,17 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 0796880d93b34a81855e7904f01fce72
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.version.ok[{#PBR_STANZA}])=0 and last(/pgBackRest Dashboard/pgbr.stanza.version.error_kind[{#PBR_STANZA}])<>"" and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: pgbackrest check zlyhal ({ITEM.LASTVALUE2})'
+                  name: 'pgBackRest [{#PBR_STANZA}]: pgbackrest check failed ({ITEM.LASTVALUE2})'
                   priority: HIGH
                   description: |
-                    Dashboard každých 5 min spúšťa `pgbackrest check --stanza=X`, ktorý overí spojenie
-                    backup <-> DB. Ak zlyhá, zálohy tejto stanzy nebudú bežať. Najčastejšia príčina:
-                    rozdielna verzia pgbackrest na backup serveri a DB (po apt upgrade na jednej strane).
+                    Every 5 min the dashboard runs `pgbackrest check --stanza=X`, which tests the connection
+                    backup <-> DB. If it fails, backups of this stanza will not run. Most common cause:
+                    different pgbackrest versions on the backup and DB server (after apt upgrade on one side).
 
-                    Riešenie:
-                    ansible db_servers -b -m apt -a "name=pgbackrest state=latest update_cache=yes"
+                    Fix: install the same version on both servers, e.g.
+                    sudo apt update && sudo apt install --only-upgrade pgbackrest
 
-                    Detaily chyby: item version.error_msg
+                    Error details: item version.error_msg
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
@@ -643,7 +643,7 @@ zabbix_export:
               value_type: CHAR
               trends: '0'
               description: |
-                OK / ERROR / NO_BACKUPS — stav stanzy podľa pgbackrest info.
+                OK / ERROR / NO_BACKUPS — stanza status from pgbackrest info.
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -658,22 +658,22 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 23184947a1764630a561bd6434f38fc8
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.status[{#PBR_STANZA}])<>"OK" and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: stanza v stave {ITEM.LASTVALUE1}'
+                  name: 'pgBackRest [{#PBR_STANZA}]: stanza status is {ITEM.LASTVALUE1}'
                   priority: HIGH
                   description: |
-                    pgbackrest info hlási problém so stanzou (chýba úspešná záloha, chyba repozitára).
+                    pgbackrest info reports a problem with the stanza (no successful backup, repository error).
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
             - uuid: ec48ca8107334cea96bd8f92a07ed11f
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: vek poslednej úspešnej zálohy'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: age of the last successful backup'
               type: DEPENDENT
               key: 'pgbr.stanza.backup.age[{#PBR_STANZA}]'
               delay: '0'
               value_type: FLOAT
               units: 'h'
               description: |
-                Hodiny od konca poslednej úspešnej zálohy (ľubovoľný typ).
+                Hours since the end of the last successful backup (any type).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -692,23 +692,23 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: f50417a6a87b4aa596a89a2f58292810
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.backup.age[{#PBR_STANZA}])>{$PBR_BACKUP_MAX_AGE_H:"{#PBR_ENV}"} and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: posledná záloha je staršia ako {$PBR_BACKUP_MAX_AGE_H:"{#PBR_ENV}"} h'
+                  name: 'pgBackRest [{#PBR_STANZA}]: last backup is older than {$PBR_BACKUP_MAX_AGE_H:"{#PBR_ENV}"} h'
                   priority: HIGH
                   description: |
-                    Limit podľa prostredia: makro {$PBR_BACKUP_MAX_AGE_H:"prod"} atď.
-                    Pozri log stanzy v dashboarde a Plánovač.
+                    The limit depends on the environment: macro {$PBR_BACKUP_MAX_AGE_H:"prod"} etc.
+                    See the stanza log and the Scheduler page in the dashboard.
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
             - uuid: ae921ac0415c4f99984e7d15791d9b3e
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: vek poslednej FULL zálohy'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: age of the last FULL backup'
               type: DEPENDENT
               key: 'pgbr.stanza.full.age[{#PBR_STANZA}]'
               delay: '0'
               value_type: FLOAT
               units: 'h'
               description: |
-                Hodiny od poslednej úspešnej full zálohy.
+                Hours since the last successful full backup.
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -727,20 +727,20 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 0cae3fbf39f84373b0acfe4d42c01788
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.full.age[{#PBR_STANZA}])>{$PBR_FULL_MAX_AGE_H:"{#PBR_ENV}"} and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: FULL záloha staršia ako {$PBR_FULL_MAX_AGE_H:"{#PBR_ENV}"} h'
+                  name: 'pgBackRest [{#PBR_STANZA}]: FULL backup is older than {$PBR_FULL_MAX_AGE_H:"{#PBR_ENV}"} h'
                   priority: AVERAGE
                   description: |
-                    Bez čerstvej full rastie reťaz diff/incr a pri retention-full=2 aj riziko straty bodu obnovy.
+                    Without a recent full backup the diff/incr chain keeps growing, which slows down a restore and raises the risk of losing recovery points.
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
             - uuid: 53fa2a1027384d81aefd666d0944675a
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: posledná záloha zlyhala'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: last backup failed'
               type: DEPENDENT
               key: 'pgbr.stanza.backup.failed[{#PBR_STANZA}]'
               delay: '0'
               description: |
-                1 = posledný pokus o zálohu skončil chybou (staršia úspešná záloha môže existovať).
+                1 = the last backup attempt ended with an error (an older successful backup may exist).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -755,21 +755,21 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: e81a40e84b9643aaad96e08fcaf591b4
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.backup.failed[{#PBR_STANZA}])=1 and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: posledná záloha zlyhala'
+                  name: 'pgBackRest [{#PBR_STANZA}]: last backup failed'
                   priority: AVERAGE
                   description: |
-                    Pozri log stanzy v dashboarde (sekcia Posledné logy).
+                    See the stanza log in the dashboard (Latest stanza logs).
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
             - uuid: fd8aee191d7f4fb683fc23d8b8c67155
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: nezvyčajná posledná záloha'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: unusual last backup'
               type: DEPENDENT
               key: 'pgbr.stanza.backup.anomaly[{#PBR_STANZA}]'
               delay: '0'
               description: |
-                1 = najnovšia úspešná záloha je výrazne väčšia / dlhšia (alebo full výrazne menší) ako medián
-                posledných 10 záloh toho istého typu. Dôvod je v item „nezvyčajná záloha — dôvod“.
+                1 = the latest successful backup is much larger or longer (or a full much smaller) than the median
+                of the last 10 backups of the same type. The reason is in the item "unusual backup — reason".
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -784,24 +784,24 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 96bdb512e7d1400aa479f0cb87e533af
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.backup.anomaly[{#PBR_STANZA}])=1 and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: nezvyčajná záloha (veľkosť alebo trvanie)'
+                  name: 'pgBackRest [{#PBR_STANZA}]: unusual backup (size or duration)'
                   priority: WARNING
                   description: |
-                    Záloha sa podarila, ale jej veľkosť alebo trvanie sa výrazne líši od bežných hodnôt:
-                    veľký import, rast tabuľky, pomalý disk/sieť, alebo podozrivo malý full.
-                    Detail stanzy -> História záloh (zvýraznený riadok).
+                    The backup succeeded, but its size or duration differs a lot from the usual values:
+                    large import, table growth, slow disk or network, or a suspiciously small full.
+                    Stanza details -> Backup history (highlighted row).
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
             - uuid: 85684f4dbe8a41d48df18ee246638e47
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: nezvyčajná záloha — dôvod'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: unusual backup — reason'
               type: DEPENDENT
               key: 'pgbr.stanza.backup.anomaly.text[{#PBR_STANZA}]'
               delay: '0'
               value_type: CHAR
               trends: '0'
               description: |
-                Prečo je najnovšia záloha nezvyčajná (prázdne = v poriadku).
+                Why the latest backup is unusual (empty = nothing unusual).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -817,14 +817,15 @@ zabbix_export:
                 - tag: env
                   value: '{#PBR_ENV}'
             - uuid: 0d37a83f4f89437a8428f6859821c9f9
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: záloha zastaraná podľa plánu'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: backup stale according to the schedule'
               type: DEPENDENT
               key: 'pgbr.stanza.stale[{#PBR_STANZA}]'
               delay: '0'
               description: |
-                1 = status OK, ale od poslednej úspešnej zálohy ubehlo viac ako 2× najdlhšia očakávaná medzera
-                medzi zálohami (všetky plány stanzy dokopy) + 30 min — plán sa nespúšťa, stanza vypnutá, …
-                Nehlási sa, kým záloha beží alebo je stanza v údržbe. Nezávisí od makier — počíta dashboard.
+                1 = status is OK, but more than 2× the longest expected gap between backups (all schedules
+                of the stanza together) + 30 min has passed since the last successful backup.
+                Not reported while a backup is running or the stanza is in maintenance, nor without a schedule.
+                Computed by the dashboard, independent of the macros.
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -839,21 +840,21 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: ba5da7221b6945639c0c14bd3197ba5a
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.stale[{#PBR_STANZA}])=1 and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: zálohy nebežia podľa plánu'
+                  name: 'pgBackRest [{#PBR_STANZA}]: backups are not running on schedule'
                   priority: WARNING
                   description: |
-                    Posledná úspešná záloha je staršia, ako plán predpokladá. Skontroluj Plánovač a log.
+                    The last successful backup is older than the schedule expects. Check the Scheduler page and the log.
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
             - uuid: c899ef0c9ab3466d9a092cfd98c735d2
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: v režime údržby'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: in maintenance'
               type: DEPENDENT
               key: 'pgbr.stanza.maintenance[{#PBR_STANZA}]'
               delay: '0'
               description: |
-                1 = stanza je v dashboarde v režime údržby (migrácia, odstávka DB): plánované zálohy
-                a verify sa nespúšťajú a ostatné triggery stanzy mlčia. Údržba má vždy koniec (najviac 30 dní).
+                1 = the stanza is in maintenance in the dashboard (migration, DB downtime): scheduled backups
+                and verify do not start and other triggers of the stanza stay silent. Maintenance always ends (30 days at most).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -868,21 +869,21 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 84b2321900f64b1caefd3d4b926f6c56
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])=1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: stanza v režime údržby'
+                  name: 'pgBackRest [{#PBR_STANZA}]: stanza is in maintenance'
                   priority: INFO
                   description: |
-                    Zapnuté v dashboarde (detail stanzy -> Údržba). Kto a prečo: Audit, akcia maintenance.
-                    Kým trvá, ostatné triggery tejto stanzy sú potlačené.
+                    Started in the dashboard (stanza details -> Maintenance). Who and why: Audit, action maintenance.
+                    Until it ends, the other triggers of this stanza are suppressed.
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
             - uuid: 0ffd99d997e9481ba7f6edc9547eb835
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: záloha práve beží'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: backup running'
               type: DEPENDENT
               key: 'pgbr.stanza.backup.running[{#PBR_STANZA}]'
               delay: '0'
               description: |
-                1 = pre stanzu beží pgbackrest backup.
+                1 = pgbackrest backup is running for the stanza.
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -895,12 +896,12 @@ zabbix_export:
                 - tag: env
                   value: '{#PBR_ENV}'
             - uuid: 9af1990ac3b54d29bb23a7ef6e36e152
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: počet záloh v repozitári'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: number of backups in the repository'
               type: DEPENDENT
               key: 'pgbr.stanza.backup.count[{#PBR_STANZA}]'
               delay: '0'
               description: |
-                Celkový počet záloh (full + diff + incr) podľa retencie.
+                Total number of backups kept by retention (full + diff + incr).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -913,13 +914,13 @@ zabbix_export:
                 - tag: env
                   value: '{#PBR_ENV}'
             - uuid: 5742b1d099854755a2db46262247f7bc
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: veľkosť poslednej zálohy'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: size of the last backup'
               type: DEPENDENT
               key: 'pgbr.stanza.backup.size[{#PBR_STANZA}]'
               delay: '0'
               units: 'B'
               description: |
-                Veľkosť poslednej úspešnej zálohy (delta — čo záloha reálne zapísala).
+                Size of the last successful backup (delta — what the backup actually copied).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -932,15 +933,15 @@ zabbix_export:
                 - tag: env
                   value: '{#PBR_ENV}'
             - uuid: 1f6229d3be2d42a5970f01220f3cd52a
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: vek posledného archivovaného WAL'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: age of the last archived WAL'
               type: DEPENDENT
               key: 'pgbr.stanza.wal.age[{#PBR_STANZA}]'
               delay: '0'
               value_type: FLOAT
               units: 's'
               description: |
-                Sekundy od posledného WAL segmentu v repozitári (mtime súboru).
-                Neprodukčná nečinná DB WAL negeneruje — limit je preto per prostredie.
+                Seconds since the last WAL segment in the repository (file mtime).
+                An idle non-production DB generates no WAL, so the limit depends on the environment.
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -959,11 +960,11 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 13827586a3aa48caaf9d0bbd3cf5668a
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.wal.age[{#PBR_STANZA}])>{$PBR_WAL_MAX_AGE_S:"{#PBR_ENV}"} and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: žiadny nový WAL viac ako {$PBR_WAL_MAX_AGE_S:"{#PBR_ENV}"} s'
+                  name: 'pgBackRest [{#PBR_STANZA}]: no new WAL for more than {$PBR_WAL_MAX_AGE_S:"{#PBR_ENV}"} s'
                   priority: HIGH
                   description: |
-                    archive-push na DB serveri zaostáva alebo zlyháva — bod obnovy (PITR) zaostáva.
-                    Na DB: pgbackrest --stanza=X check, log archive-push, archive_command v PostgreSQL.
+                    archive-push on the DB server is lagging or failing — the recovery point (PITR) falls behind.
+                    On the DB server: pgbackrest --stanza=X check, the archive-push log, archive_command in PostgreSQL.
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
@@ -975,7 +976,7 @@ zabbix_export:
               value_type: CHAR
               trends: '0'
               description: |
-                OK / ERROR / NEVER — výsledok posledného týždenného pgbackrest verify.
+                OK / ERROR / NEVER — result of the last pgbackrest verify.
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -990,22 +991,22 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 7a1424e4e7f04818b206d8df18afdc4f
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.verify.status[{#PBR_STANZA}])="ERROR" and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: verify našiel chybu v zálohách'
+                  name: 'pgBackRest [{#PBR_STANZA}]: verify found an error in the backups'
                   priority: HIGH
                   description: |
-                    pgbackrest verify zistil poškodené súbory v repozitári. Log: Dashboard -> stanza -> Posledné logy -> Verify.
+                    pgbackrest verify found damaged files in the repository. Log: Dashboard -> stanza -> Latest stanza logs -> Verify.
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
             - uuid: 6f53b2bddef64a6cb6e7a968e6d2d6b2
-              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: vek posledného verify'
+              name: 'Stanza {#PBR_STANZA} [{#PBR_ENV}]: age of the last verify'
               type: DEPENDENT
               key: 'pgbr.stanza.verify.age[{#PBR_STANZA}]'
               delay: '0'
               value_type: FLOAT
               units: 'h'
               description: |
-                Hodiny od posledného verify (pri AUTO_PLANS=1 beží automaticky každú nedeľu).
+                Hours since the last verify (runs every Sunday with AUTO_PLANS=1).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -1024,56 +1025,56 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: 2d7d2c273f9547138cf8ea665681ad7c
                   expression: 'last(/pgBackRest Dashboard/pgbr.stanza.verify.age[{#PBR_STANZA}])>{$PBR_VERIFY_MAX_AGE_H} and last(/pgBackRest Dashboard/pgbr.stanza.maintenance[{#PBR_STANZA}])<>1'
-                  name: 'pgBackRest [{#PBR_STANZA}]: verify nebežal viac ako {$PBR_VERIFY_MAX_AGE_H} h'
+                  name: 'pgBackRest [{#PBR_STANZA}]: verify has not run for more than {$PBR_VERIFY_MAX_AGE_H} h'
                   priority: WARNING
                   description: |
-                    Týždenný verify sa nespustil (dashboard nebežal, stanza bola celý čas obsadená). S AUTO_PLANS=0 ho treba spúšťať ručne.
+                    The weekly verify did not start (dashboard was down, stanza was busy the whole time). With AUTO_PLANS=0 it has to be started by hand.
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'
       macros:
         - macro: '{$PBR_BACKUP_MAX_AGE_H}'
           value: '48'
-          description: 'Max. vek poslednej úspešnej zálohy (h) — default pre neprodukčné prostredia.'
+          description: 'Max. age of the last successful backup (h) — default for non-production environments.'
         - macro: '{$PBR_BACKUP_MAX_AGE_H:"prod"}'
           value: '26'
-          description: 'Max. vek poslednej úspešnej zálohy (h) pre prod.'
+          description: 'Max. age of the last successful backup (h) for prod.'
         - macro: '{$PBR_FULL_MAX_AGE_H}'
           value: '200'
-          description: 'Max. vek FULL zálohy (h) — full 1× týždenne + rezerva.'
+          description: 'Max. age of a FULL backup (h) — weekly full + margin.'
         - macro: '{$PBR_WAL_MAX_AGE_S}'
           value: '86400'
-          description: 'Max. vek posledného WAL (s) — neprodukčné DB môžu byť nečinné.'
+          description: 'Max. age of the last WAL (s) — non-production DBs may be idle.'
         - macro: '{$PBR_WAL_MAX_AGE_S:"prod"}'
           value: '10800'
-          description: 'Max. vek posledného WAL (s) pre prod — INCR každé 2 h + 1 h rezerva (nečinná DB v noci WAL negeneruje, každá záloha áno). Zlyhávajúci archive-push hlási aj check každých 5 min.'
+          description: 'Max. age of the last WAL (s) for prod — INCR every 2 h + 1 h margin (an idle DB generates no WAL, but every backup does). The 5-min check also reports a failing archive-push.'
         - macro: '{$PBR_VERIFY_MAX_AGE_H}'
           value: '192'
-          description: 'Max. vek posledného verify (h) — týždenný + 1 deň.'
+          description: 'Max. age of the last verify (h) — weekly + 1 day.'
         - macro: '{$PBR_DISK_PCT_WARN}'
           value: '80'
-          description: 'Obsadenosť repozitára — warning (%).'
+          description: 'Repository usage — warning (%).'
         - macro: '{$PBR_DISK_PCT_HIGH}'
           value: '90'
-          description: 'Obsadenosť repozitára — high (%).'
+          description: 'Repository usage — high (%).'
         - macro: '{$PBR_DISK_DAYS_WARN}'
           value: '30'
-          description: 'Odhad zaplnenia repozitára — warning (dni).'
+          description: 'Repository full estimate — warning (days).'
         - macro: '{$PBR_DISK_DAYS_HIGH}'
           value: '14'
-          description: 'Odhad zaplnenia repozitára — high (dni).'
+          description: 'Repository full estimate — high (days).'
         - macro: '{$PBR_DATA_BACKUP_MAX_AGE_H}'
           value: '48'
-          description: 'Max. vek zálohy data/ dashboardu (h) — denná + rezerva.'
+          description: 'Max. age of the dashboard data/ backup (h) — daily + margin.'
         - macro: '{$PBR_LDAP_CERT_DAYS_WARN}'
           value: '30'
-          description: 'Certifikát DC — warning (dni do expirácie).'
+          description: 'DC certificate — warning (days until expiry).'
         - macro: '{$PBR_LDAP_CERT_DAYS_HIGH}'
           value: '7'
-          description: 'Certifikát DC — high (dni do expirácie).'
+          description: 'DC certificate — high (days until expiry).'
         - macro: '{$PBR_LOGIN_FAILED_WARN}'
           value: '20'
-          description: 'Neúspešné prihlásenia za 5 min — warning.'
+          description: 'Failed sign-ins in 5 min — warning.'
         - macro: '{$PBR_LOGIN_BLOCKED_WARN}'
           value: '1'
-          description: 'Prihlásenia odmietnuté limitom (429) za 5 min — warning.'
+          description: 'Sign-ins rejected by the limit (429) in 5 min — warning.'
