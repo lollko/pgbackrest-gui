@@ -55,6 +55,34 @@ def test_auto_jobs_keep_full_day(sl, monkeypatch):
         sl.save_schedules([])
 
 
+@pytest.mark.parametrize('value', [None, '0', ''])
+def test_auto_plans_off_by_default(sl, monkeypatch, value):
+    """Bez AUTO_PLANS=1 nevznikne žiadny plán, verify ani catch-up; vlastné plány ostanú."""
+    if value is None:
+        monkeypatch.delenv('AUTO_PLANS')
+    else:
+        monkeypatch.setenv('AUTO_PLANS', value)
+    created = []
+    monkeypatch.setattr(sl, 'add_cron_job', lambda *a: created.append(a))
+    monkeypatch.setattr(sl.scheduler, 'add_job', lambda **kw: created.append(kw))
+    monkeypatch.setattr(sl.scheduler, 'get_jobs', list)
+    own = {'id': 'job_1', 'stanza': 'prod-pg01', 'type': 'full', 'cron': '0 4 * * 0'}
+    sl.save_schedules([own, {'id': 'auto_diff_prod-pg01', 'stanza': 'prod-pg01', 'type': 'diff', 'cron': '0 2 * * 1'}])
+    try:
+        sl._auto_verify_jobs(['prod-pg01', 'test-pg01'])
+        assert created == []
+        assert sl.load_schedules() == [own]
+    finally:
+        sl.save_schedules([])
+
+
+def test_auto_plans_state_in_ui(logged_in, monkeypatch):
+    assert 'AUTO_PLANS=1' not in logged_in.get('/server').get_data(as_text=True)
+    monkeypatch.setenv('AUTO_PLANS', '0')
+    assert 'AUTO_PLANS=1' in logged_in.get('/server').get_data(as_text=True)
+    assert 'AUTO_PLANS=0' in logged_in.get('/').get_data(as_text=True)
+
+
 # ---------- spúšťanie ----------
 @pytest.fixture
 def run(sl, monkeypatch, fake_popen, tmp_path):

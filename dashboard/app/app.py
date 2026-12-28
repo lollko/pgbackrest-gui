@@ -24,6 +24,7 @@ import service_log
 from auth import login_required
 from common import is_valid_stanza
 from extensions import limiter
+from scheduler_logic import auto_plans_enabled
 from version import APP_VERSION, VERSION_INFO
 
 app = Flask(__name__)
@@ -79,7 +80,7 @@ app.logger.info("pgBackRest Dashboard v%s (%s)", APP_VERSION, VERSION_INFO.get('
 def inject_version():
     """Premenné pre všetky šablóny: verzia v hlavičke a prihlásený používateľ."""
     # verzia v hlavičke každej stránky (base.html, login.html)
-    return {'app_version': APP_VERSION, 'version_info': VERSION_INFO,
+    return {'app_version': APP_VERSION, 'auto_plans': auto_plans_enabled(), 'version_info': VERSION_INFO,
             'current_user': session.get('name') or session.get('user') or '',
             'current_auth': session.get('auth', '')}
 

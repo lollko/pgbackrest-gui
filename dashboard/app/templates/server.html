@@ -215,7 +215,11 @@
                         <h6 class="fw-bold text-uppercase small text-secondary mb-0">🔬 Automatické Verify Plány</h6>
                         <span class="badge bg-secondary">[[ verifyJobs.length ]]</span>
                     </div>
+                    {% if auto_plans %}
                     <p class="small text-muted mb-3">Automaticky vytvorené verify joby — každú nedeľu, rozložené po hodinách.</p>
+                    {% else %}
+                    <p class="small text-muted mb-3">Vypnuté. Zapneš ich nastavením <code>AUTO_PLANS=1</code> a reštartom služby.</p>
+                    {% endif %}
                     <table class="table table-sm table-hover mb-0" style="font-size:0.82rem;">
                         <thead>
                             <tr class="text-muted small text-uppercase">

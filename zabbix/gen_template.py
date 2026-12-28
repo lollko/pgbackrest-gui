@@ -237,10 +237,11 @@ PROTOS = [
                         name='pgBackRest [{#PBR_STANZA}]: verify našiel chybu v zálohách', prio='HIGH',
                         desc='pgbackrest verify zistil poškodené súbory v repozitári. Log: Dashboard -> stanza -> Posledné logy -> Verify.')]),
     dict(key='pgbr.stanza.verify.age', vt='FLOAT', units='h', name='vek posledného verify', path='verify_age_h',
-         nullable=True, desc='Hodiny od posledného verify (beží automaticky každú nedeľu).',
+         nullable=True, desc='Hodiny od posledného verify (pri AUTO_PLANS=1 beží automaticky každú nedeľu).',
          triggers=[dict(expr='last(/{T}/pgbr.stanza.verify.age[{#PBR_STANZA}])>{$PBR_VERIFY_MAX_AGE_H}',
                         name='pgBackRest [{#PBR_STANZA}]: verify nebežal viac ako {$PBR_VERIFY_MAX_AGE_H} h', prio='WARNING',
-                        desc='Týždenný verify sa nespustil (dashboard nebežal, stanza bola celý čas obsadená).')]),
+                        desc='Týždenný verify sa nespustil (dashboard nebežal, stanza bola celý čas obsadená). '
+                             'S AUTO_PLANS=0 ho treba spúšťať ručne.')]),
 ]
 
 MACROS = [

@@ -1005,7 +1005,7 @@ zabbix_export:
               value_type: FLOAT
               units: 'h'
               description: |
-                Hodiny od posledného verify (beží automaticky každú nedeľu).
+                Hodiny od posledného verify (pri AUTO_PLANS=1 beží automaticky každú nedeľu).
               preprocessing:
                 - type: JSONPATH
                   parameters:
@@ -1027,7 +1027,7 @@ zabbix_export:
                   name: 'pgBackRest [{#PBR_STANZA}]: verify nebežal viac ako {$PBR_VERIFY_MAX_AGE_H} h'
                   priority: WARNING
                   description: |
-                    Týždenný verify sa nespustil (dashboard nebežal, stanza bola celý čas obsadená).
+                    Týždenný verify sa nespustil (dashboard nebežal, stanza bola celý čas obsadená). S AUTO_PLANS=0 ho treba spúšťať ručne.
                   tags:
                     - tag: stanza
                       value: '{#PBR_STANZA}'

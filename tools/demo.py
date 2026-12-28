@@ -180,7 +180,7 @@ os.environ.update({
     'PBR_LOG_PATH': path('logs', 'x')[:-2], 'PBR_VERIFY_DIR': path('verify', 'x')[:-2],
     'PBR_SERVICE_LOG_DIR': path('svc', 'x')[:-2], 'PBR_REPO_PATH': path('repo', 'x')[:-2],
     'PGBACKREST_CONF': path('pgbackrest.conf'), 'PBR_SPOOL_PATH': path('spool', 'x')[:-2],
-    'SESSION_COOKIE_SECURE': '0', 'PBR_SCHEDULER': 'auto',
+    'SESSION_COOKIE_SECURE': '0', 'PBR_SCHEDULER': 'auto', 'AUTO_PLANS': os.environ.get('AUTO_PLANS', '1'),
 })
 sys.path.insert(0, os.path.join(HERE, '..', 'dashboard', 'app'))
 

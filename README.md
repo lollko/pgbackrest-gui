@@ -86,6 +86,13 @@ default; see `SESSION_COOKIE_SECURE`, `ALLOWED_HOSTS` and `TRUSTED_PROXIES` in
 [`deploy/environment.example`](deploy/environment.example), which documents all
 common settings.
 
+### Backup plans
+
+A new installation plans nothing. Add plans on the scheduler page, or set
+`AUTO_PLANS=1` in `/etc/pgbrdashboard/environment` and restart the service to get
+default backup plans and a weekly verify for every stanza. If you already run
+pgBackRest from cron, remove those jobs first or backups will run twice.
+
 ### Scheduler service
 
 By default the web process also runs the scheduler, so restarting it interrupts

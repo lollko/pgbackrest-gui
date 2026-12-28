@@ -73,7 +73,14 @@ PBR_VERIFY_DIR=/opt/pgbrdashboard/logs/verify
 #CAPACITY_KEEP_DAYS=400
 
 # --- Options ---
-# 1 = every 5 min create automatic schedules for new stanzas and remove orphaned ones
+# 1 = plan backups automatically: every stanza without its own plan gets a weekly full
+# and daily diff (prod also incr every 2 h), and every stanza a weekly verify; an overdue
+# verify starts minutes after the service. Remove existing pgBackRest cron jobs first.
+# 0 = only the plans you add in the UI; verify only by hand. Restart the services to apply.
+AUTO_PLANS=0
+
+# 1 = every 5 min add permanent default schedules for stanzas without any (independent of
+# AUTO_PLANS) and remove orphaned ones
 # (with 0 the UI still offers a button to do it and a banner for orphans).
 AUTO_SCHEDULE_NEW_STANZAS=0
 

@@ -530,6 +530,11 @@ def _detect_stanza_type(stanza):
 
 
 # ===== Automatické plány =====
+def auto_plans_enabled():
+    """AUTO_PLANS=1: stanza bez vlastného plánu dostane automatické zálohy a každá týždenný verify."""
+    return os.environ.get('AUTO_PLANS', '0').strip().lower() in ('1', 'true', 'yes')
+
+
 def _maybe_catchup_verify(stanza, index):
     """Ak posledny zaznamenany verify pre stanzu je starsi ako 7 dni alebo
     neexistuje, naplanuje jednorazovy catch-up beh o niekolko minut neskor
@@ -720,7 +725,8 @@ def _default_crons(stanza, stype, full_dow):
 def _auto_verify_jobs(stanzas):
     """Automaticky vytvori FULL/DIFF/INCR/VERIFY joby pre kazdu stanzu.
 
-    Rozvrh záloh pozri _default_crons, VERIFY v nedeľu.
+    Rozvrh záloh pozri _default_crons, VERIFY v nedeľu. S AUTO_PLANS=0
+    len odstráni automatické plány z predošlého behu.
     """
     # RESET — zmaz vsetky existujuce auto_ joby a auto_ zaznamy zo schedules.json
     # aby sa pri kazdom starte pregenerovali podla aktualnej detekcie prostredia
@@ -732,6 +738,10 @@ def _auto_verify_jobs(stanzas):
         current = load_schedules()
         previous_full = {s['stanza']: s.get('cron') for s in current if s.get('id') == f"auto_full_{s.get('stanza')}"}
         save_schedules([s for s in current if not s.get('id', '').startswith('auto_')])
+
+    if not auto_plans_enabled():
+        log.info("[AUTO] AUTO_PLANS=0 — zálohy len podľa vlastných plánov, verify len ručne")
+        return
 
     for i, stanza in enumerate(stanzas):
         # VERIFY job -- nedeľa 08:00-19:40 po 20 min (36 slotov) podľa mena

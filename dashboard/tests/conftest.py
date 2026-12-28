@@ -35,6 +35,7 @@ def env(tmp_path_factory):
         'PBR_REPO_PATH': str(d / 'repo'),
         'PGBACKREST_CONF': str(d / 'pgbackrest.conf'),
         'SESSION_COOKIE_SECURE': '0',
+        'AUTO_PLANS': '1',
         'ALLOWED_HOSTS': 'pgbackrest.example.com,localhost,127.0.0.1',
     })
     sys.path.insert(0, os.path.abspath(APP_DIR))

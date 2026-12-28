@@ -360,7 +360,7 @@ pgrep -af "pgbackrest.*--stanza=${STANZA:?nastav STANZA}( |$)" | grep -v -- ':re
                         <div class="card h-100 bg-light p-3 border">
                             <div class="fw-bold text-white mb-1">⏱️ pgbrdashboard-scheduler.service (plánovač)</div>
                             <div class="small text-muted">
-                                APScheduler: plánované zálohy, nedeľný verify, catch-up po výpadku; manuálne zálohy z webu prijíma cez frontu. <strong>Ručný reštart plánovača ukončí bežiace zálohy</strong> — deploy ho preto reštartuje až vtedy, keď nebeží žiadna jeho záloha ani verify.
+                                APScheduler: plánované zálohy, nedeľný verify (pri <code>AUTO_PLANS=1</code>), catch-up po výpadku; manuálne zálohy z webu prijíma cez frontu. <strong>Ručný reštart plánovača ukončí bežiace zálohy</strong> — deploy ho preto reštartuje až vtedy, keď nebeží žiadna jeho záloha ani verify.
                             </div>
                         </div>
                     </div>

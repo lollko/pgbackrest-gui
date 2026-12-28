@@ -574,7 +574,11 @@
                         <span v-if="(s.id || '').startsWith('auto_')" class="badge bg-secondary ms-1" title="automatický plán (generuje sa pri štarte plánovača)">AUTO</span>
                     </div>
                 </div>
+                {% if auto_plans %}
                 <div class="small text-muted mt-2">Verify beží automaticky raz týždenne v nedeľu (08:00–19:40).</div>
+                {% else %}
+                <div class="small text-muted mt-2">Automatický verify je vypnutý (<code>AUTO_PLANS=0</code>) — spusti ho tlačidlom Verify.</div>
+                {% endif %}
             </div>
 
             <!-- Veľkosť a trvanie záloh (graf) -->
