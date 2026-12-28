@@ -12,4 +12,5 @@ Unmodified files. The dashboard loads nothing from other servers.
 | `jetbrains-mono-latin-ext.woff2` | JetBrains Mono (Fontsource 5.2.8) | OFL-1.1 | [source](https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@5.2.8/files/jetbrains-mono-latin-ext-wght-normal.woff2) | `79bfdab9ba467e26eea4122e6f2567e188dd8a09a8c730d501fc487c4ab99c6e` |
 
 To update a library, replace its file and change the version, link and hash here.
-Dependabot does not watch this directory. A test compares the files with the hashes.
+Dependabot does not watch this directory; `tools/vendor_audit.py` checks the versions
+for known vulnerabilities every week. A test compares the files with the hashes.

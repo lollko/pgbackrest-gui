@@ -19,3 +19,5 @@ jobs:
           python-version: "3.11"
       - run: pip install -r dashboard/requirements-dev.txt
       - run: pip-audit -r dashboard/requirements.txt
+      - run: python tools/vendor_audit.py
+        if: always()
