@@ -7,6 +7,27 @@ A web dashboard for monitoring and scheduling PostgreSQL backups made with
 > The user interface, code comments and log messages are currently in **Slovak**.
 > This is an independent project, not affiliated with pgBackRest.
 
+![Backup overview with status, backup age and timeline](docs/screenshots/overview.png)
+
+<details>
+<summary>More screenshots</summary>
+
+**Stanza detail: live progress, recovery window and restore command**
+![Stanza detail](docs/screenshots/stanza.png)
+
+**Scheduler**
+![Scheduler](docs/screenshots/scheduler.png)
+
+**SLA report**
+![SLA report](docs/screenshots/report.png)
+
+**Backup server**
+![Backup server](docs/screenshots/server.png)
+
+</details>
+
+All data in the screenshots is invented.
+
 ## Features
 
 - Overview of all stanzas: status, last backup, WAL age, sizes, backup heatmap
@@ -27,10 +48,11 @@ Frontend libraries are loaded from public CDNs, so browsers need access to them.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r dashboard/requirements.txt
-.venv/bin/python tools/devserver.py     # http://127.0.0.1:5055, admin / dev
+.venv/bin/python tools/demo.py     # http://127.0.0.1:5055
 ```
 
-This runs without pgBackRest, so the stanza has no backups.
+The demo (Linux only) needs no pgBackRest and shows invented databases.
+`tools/devserver.py` starts an empty dashboard instead (login `admin` / `dev`).
 
 ## Installation
 
