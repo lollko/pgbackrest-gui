@@ -16,16 +16,16 @@ window.pbrOverviewMixin = {
                 const daily = d.expected_interval_s && d.expected_interval_s <= 86400;
                 const cells = this.timeline.stanzas[name].map(([f, df, i, err, failed], k) => {
                     const day = days[k];
-                    let cls = 'hm-none', label = 'bez zálohy';
+                    let cls = 'hm-none', label = pbr.t('bez zálohy');
                     if (f) { cls = 'hm-full'; label = 'FULL'; }
                     else if (df) { cls = 'hm-diff'; label = 'DIFF'; }
                     else if (i) { cls = 'hm-incr'; label = 'INCR'; }
-                    else if (failed || err) { cls = 'hm-fail'; label = 'zlyhala'; }
-                    else if (oldestDay && day < oldestDay) { cls = 'hm-na'; label = 'mimo retencie (zálohy už expirovali)'; }
-                    else if (daily && day < today) { cls = 'hm-miss'; label = 'CHÝBA — plán čaká zálohu každý deň'; }
+                    else if (failed || err) { cls = 'hm-fail'; label = pbr.t('zlyhala'); }
+                    else if (oldestDay && day < oldestDay) { cls = 'hm-na'; label = pbr.t('mimo retencie (zálohy už expirovali)'); }
+                    else if (daily && day < today) { cls = 'hm-miss'; label = pbr.t('CHÝBA — plán čaká zálohu každý deň'); }
                     const parts = [f && `full ${f}`, df && `diff ${df}`, i && `incr ${i}`].filter(Boolean);
                     const title = `${name} · ${this.dayLabel(day)}\n${parts.length ? parts.join(' · ') : label}`
-                        + (err ? `\n✖ ${err}× záloha s chybou` : '') + (failed ? `\n✖ ${failed}× zlyhaný beh (audit)` : '');
+                        + (err ? '\n✖ ' + pbr.t('{n}× záloha s chybou', { n: err }) : '') + (failed ? '\n✖ ' + pbr.t('{n}× zlyhaný beh (audit)', { n: failed }) : '');
                     return { day, cls, bad: !!(failed || err) && cls !== 'hm-fail', title };
                 });
                 return { name, cells };
@@ -51,7 +51,8 @@ window.pbrOverviewMixin = {
             return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
         },
         dayLabel(day) {
-            return new Date(day + 'T12:00:00').toLocaleDateString('sk-SK', { weekday: 'short', day: 'numeric', month: 'numeric' });
+            const d = new Date(day + 'T12:00:00');
+            return `${d.toLocaleDateString(pbr.locale, { weekday: 'short' })} ${d.toLocaleDateString('sk-SK', { day: 'numeric', month: 'numeric' })}`;
         },
         // dáta heatmapy pre zvolený počet dní
         async loadTimeline() {
@@ -73,8 +74,8 @@ window.pbrOverviewMixin = {
         setHeatDays(n) { this.heatDays = n; this.loadTimeline(); },
         setCapacityDays(n) { this.capacityDays = n; this.loadCapacity(); },
         capacityDaysText(f) {
-            if (!f || f.days_left == null) return f && f.per_day != null && f.per_day <= 0 ? 'miesto neubúda' : '—';
-            return f.days_left > 3650 ? '> 10 rokov' : `~${Math.round(f.days_left)} dní`;
+            if (!f || f.days_left == null) return f && f.per_day != null && f.per_day <= 0 ? pbr.t('miesto neubúda') : '—';
+            return f.days_left > 3650 ? pbr.t('> 10 rokov') : pbr.t('~{n} dní', { n: Math.round(f.days_left) });
         },
         capacityLevel(f) {
             if (!f || f.days_left == null) return 'text-success';
@@ -106,10 +107,10 @@ window.pbrOverviewMixin = {
                 type: 'line',
                 data: {
                     datasets: [
-                        { label: 'Obsadené (GB)', data: used, borderColor: '#00d4ff', backgroundColor: 'rgba(0,212,255,0.08)',
+                        { label: pbr.t('Obsadené (GB)'), data: used, borderColor: '#00d4ff', backgroundColor: 'rgba(0,212,255,0.08)',
                           fill: true, pointRadius: 0, borderWidth: 2, tension: 0.2 },
                         { label: 'Trend', data: proj, borderColor: '#ffbe00', borderDash: [6, 4], pointRadius: 0, borderWidth: 2, fill: false },
-                        { label: 'Kapacita disku', data: [{ x: Math.min(...xs), y: totalGb }, { x: Math.max(...xs), y: totalGb }],
+                        { label: pbr.t('Kapacita disku'), data: [{ x: Math.min(...xs), y: totalGb }, { x: Math.max(...xs), y: totalGb }],
                           borderColor: '#ff3b55', borderWidth: 1, pointRadius: 0, fill: false },
                     ]
                 },

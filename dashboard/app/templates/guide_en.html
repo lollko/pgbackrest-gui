@@ -1,0 +1,377 @@
+{% extends "base.html" %}
+{# Anglická verzia guide.html. Zmena príručky patrí do oboch súborov — štruktúru a príkazy porovnáva tests/test_i18n.py. #}
+{% block title %}Sysadmin Guide - pgBackRest{% endblock %}
+
+{% block content %}
+<div class="guide-page" style="padding: 0 0 2rem;">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-dark">📖 Sysadmin Guide / Runbook</h2>
+            <div class="small text-muted">Operating procedures, data recovery, incident handling and the network architecture of the pgBackRest infrastructure.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Quick filter">
+                <button type="button" @click="activeSection = 'all'" :class="['btn', activeSection === 'all' ? 'btn-primary' : 'btn-outline-secondary']">All</button>
+                <button type="button" @click="activeSection = 'restore'" :class="['btn', activeSection === 'restore' ? 'btn-primary' : 'btn-outline-secondary']">1. Restore</button>
+                <button type="button" @click="activeSection = 'backup'" :class="['btn', activeSection === 'backup' ? 'btn-primary' : 'btn-outline-secondary']">2. Backups</button>
+                <button type="button" @click="activeSection = 'troubleshooting'" :class="['btn', activeSection === 'troubleshooting' ? 'btn-primary' : 'btn-outline-secondary']">3. Incidents</button>
+                <button type="button" @click="activeSection = 'architecture'" :class="['btn', activeSection === 'architecture' ? 'btn-primary' : 'btn-outline-secondary']">4. Architecture</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="alert alert-info small mb-4">
+        <strong>How to use the commands:</strong> every block you can copy starts with a variable line
+        (<code>STANZA=</code>, <code>TARGET=</code>) — fill in the value; an empty variable stops the command (<code>${STANZA:?}</code>), so nothing runs blindly.
+        Each block you can copy contains a single action; stopping and starting the database are separate steps.
+        The dashboard runs none of these commands.
+    </div>
+
+
+    <div v-show="activeSection === 'all' || activeSection === 'restore'" class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">1. Restore Runbook (restoring data from a backup)</h5>
+            <span class="badge bg-info text-dark">DISASTER RECOVERY</span>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">The restore is run <strong>on the DB server</strong> as the <code>postgres</code> user. The repository is on the backup server <code>backup.example.com</code>, and the DB server connects to it as <code>pgbackrest</code> (<code>repo1-host</code> / <code>repo1-host-user</code> in <code>/etc/pgbackrest/pgbackrest.conf</code>). The data directory is <code>pg1-path</code> from the same configuration (e.g. <code>/var/lib/postgresql/17/main</code>). Check its free space before restoring.</p>
+
+            <!-- 1.1 In-place obnova -->
+            <div class="mb-4">
+                <h6 class="fw-bold text-accent">1.1 In-place restore on the existing server</h6>
+                <p class="small text-muted mb-2">For damaged data, or when the <strong>whole</strong> cluster has to go back to the last backup and WAL. The <code>--delta</code> parameter compares existing files by checksum and overwrites only those that differ or are missing — the restore is considerably faster.</p>
+                <div class="alert alert-warning small mb-2">
+                    An in-place restore overwrites the whole data directory. If the database has replicas (standby), they must be recreated after the primary is restored.
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Step 1:</strong> Stop PostgreSQL on the DB server:</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl stop postgresql</code></pre>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Step 2:</strong> Delta restore as the postgres user:</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+sudo -u postgres pgbackrest --stanza="${STANZA:?set STANZA}" --delta restore</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'restore-inplace')">
+                            [[ copiedKey === 'restore-inplace' ? '✓ Copied' : 'Copy' ]]
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="small text-muted d-block mb-1"><strong>Step 3:</strong> Start PostgreSQL — only once the restore has ended without <code>ERROR</code> (last line <code>restore command end: completed successfully</code>):</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl start postgresql</code></pre>
+                </div>
+            </div>
+
+
+            <div class="mb-4">
+                <h6 class="fw-bold text-accent">1.2 Restore to another (target) server (test / new node)</h6>
+                <p class="small text-muted mb-2">When restoring to another server, the restored database must be prevented from writing WAL to the production repository.</p>
+
+                <div class="alert alert-warning small mb-3">
+                    <strong>Critical safeguard:</strong> the <code>--archive-mode=off</code> parameter in step 3. During the restore pgBackRest writes <code>archive_mode = off</code> to <code>postgresql.auto.conf</code> in the restored directory — after it starts, the new server will not push its own WAL to the production archive. Do not start the database on the target server without this safeguard.
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Step 1:</strong> Check the SSH connection to the backup server (the target server needs the same access as the production DB server):</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo -u postgres ssh pgbackrest@backup.example.com true &amp;&amp; echo "SSH OK"</code></pre>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Step 2:</strong> Define the stanza in <code>/etc/pgbackrest/pgbackrest.conf</code> on the target server: <code>repo1-host=backup.example.com</code>, <code>repo1-host-user=pgbackrest</code> and <code>pg1-path</code> = an empty data directory.</span>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Step 3:</strong> Restore the backup to the empty data directory (with the WAL safeguard):</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+sudo -u postgres pgbackrest --stanza="${STANZA:?set STANZA}" --archive-mode=off restore</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'restore-target')">
+                            [[ copiedKey === 'restore-target' ? '✓ Copied' : 'Copy' ]]
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Step 4:</strong> Check the safeguard before starting (the database is stopped — the file is read as <code>postgres</code>, PGDATA has mode 0700):</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>PGDATA=/var/lib/postgresql/17/main
+sudo -u postgres grep -Eq "^\s*archive_mode\s*=\s*'?off" "$PGDATA/postgresql.auto.conf" &amp;&amp; echo "OK: archive_mode = off" || echo "WARNING: archive_mode = off is missing — DO NOT START the database"</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'restore-safeguard')">
+                            [[ copiedKey === 'restore-safeguard' ? '✓ Copied' : 'Copy' ]]
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="small text-muted d-block mb-1"><strong>Step 5:</strong> Start the database — only if step 4 printed <code>OK</code>:</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl start postgresql</code></pre>
+                </div>
+            </div>
+
+            <!-- 1.3 PITR obnova -->
+            <div>
+                <h6 class="fw-bold text-accent">1.3 Point-in-Time Recovery (PITR to a specific time)</h6>
+                <p class="small text-muted mb-2">Returns the database to its state at the given time. The exact command for a stanza (with the time zone and a check for WAL gaps) is generated by the <strong>Recovery window</strong> card in the stanza details — prefer it to typing the command by hand.</p>
+                <div class="alert alert-danger small mb-2">
+                    <strong>An in-place PITR rolls back the whole cluster</strong> — every transaction after the target time is lost, not only the faulty change.
+                    If a single table is lost (<code>DROP TABLE</code>, a wrong <code>UPDATE</code>), restore to <strong>another server</strong> instead
+                    (procedure 1.2 + the parameters <code>--type=time --target=…</code>) and move the table with <code>pg_dump -t</code>.
+                    If the database is still running, start a manual backup from the dashboard before an in-place restore (a way back).
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Step 1:</strong> Stop PostgreSQL on the DB server:</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl stop postgresql</code></pre>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Step 2:</strong> PITR delta restore that pauses once the target time is reached. Give the time <strong>always with a time zone</strong> (<code>+02:00</code> summer, <code>+01:00</code> winter time) — without it PostgreSQL reads it in the DB server's time zone, and when the clocks change the hour 02:00–03:00 is ambiguous:</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+TARGET=          # e.g. "2026-11-03 14:30:00+01:00" — offset depends on the date (winter +01:00, summer +02:00)
+sudo -u postgres pgbackrest --stanza="${STANZA:?set STANZA}" --type=time --target="${TARGET:?set TARGET with a time zone}" --target-action=pause --delta restore</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'restore-pitr')">
+                            [[ copiedKey === 'restore-pitr' ? '✓ Copied' : 'Copy' ]]
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="small text-muted d-block mb-1"><strong>Step 3:</strong> Start PostgreSQL and check the state in psql (the database is paused at the target point):</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl start postgresql
+
+# Check in psql:
+# SELECT pg_is_wal_replay_paused();
+# SELECT pg_last_wal_replay_lsn();
+
+# Release after checking the data (promote):
+# SELECT pg_wal_replay_resume();</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div v-show="activeSection === 'all' || activeSection === 'backup'" class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">2. Starting backups (Web UI vs CLI)</h5>
+            <span class="badge bg-success text-dark">OPERATIONS</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-accent">2.1 From the web interface</h6>
+                    <ul class="small text-muted ps-3 mb-2">
+                        <li>On the <strong>Dashboard</strong>, open the stanza details.</li>
+                        <li>At the top right, click <strong>⚡ Backup</strong> and choose <em>Incremental</em>, <em>Differential</em> or <em>Full</em>.</li>
+                        <li>Confirm the start in the dialog; the <strong>note</strong> is optional (e.g. “before PG upgrade”) — it is stored with the backup in the repository and in the audit log.</li>
+                        <li>The request goes to the scheduler queue; progress (percentage, speed, ETA) appears in the stanza details in a few seconds.</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-accent">2.2 From the command line (CLI)</h6>
+                    <p class="small text-muted mb-2">On the backup server <code>backup.example.com</code> as <code>pgbackrest</code> (backups are started by the repository, not the DB server):</p>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+sudo -u pgbackrest pgbackrest --stanza="${STANZA:?set STANZA}" --type=incr --log-level-console=info backup</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'backup-cli')">
+                            [[ copiedKey === 'backup-cli' ? '✓ Copied' : 'Copy' ]]
+                        </button>
+                    </div>
+                    <div class="small text-muted mt-2">
+                        <code>--type=full|diff|incr</code> sets the type; <code>--log-level-console=info</code> prints the status to the terminal. The detailed log is in <code>/var/log/pgbackrest/</code>. The scheduler sees a backup started outside the dashboard as running and postpones its own run for that stanza.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div v-show="activeSection === 'all' || activeSection === 'troubleshooting'" class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">3. Troubleshooting the most common incidents</h5>
+            <span class="badge bg-warning text-dark">TROUBLESHOOTING</span>
+        </div>
+        <div class="card-body">
+            <!-- 3.1 Version mismatch -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-danger">ProtocolError</span>
+                    <h6 class="fw-bold mb-0 text-white">Version mismatch between the DB server and the backup server</h6>
+                </div>
+                <p class="small text-muted mb-2">Occurs after <code>apt upgrade</code> of pgBackRest on one side only. The dashboard reports it in the stanza details (version check every 5 min).</p>
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Diagnosis</strong> (on the backup server, changes nothing — the version here and a <code>check</code> through the stanza's real configuration, which reproduces the protocol error; the DB server's version is also shown in the stanza details):</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+pgbackrest version; sudo -u pgbackrest pgbackrest --stanza="${STANZA:?set STANZA}" check</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'trouble-version')">
+                            [[ copiedKey === 'trouble-version' ? '✓ Copied' : 'Copy' ]]
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <span class="small text-muted d-block mb-1"><strong>Fix</strong> — this installs packages, so run it deliberately and in this order: (1) on the backup server, (2) on the DB servers (here with Ansible):</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code># 1. backup server backup.example.com:
+sudo apt update &amp;&amp; sudo apt install --only-upgrade pgbackrest
+
+# 2. DB servers (Ansible, group db_servers):
+ansible db_servers -b -m apt -a "name=pgbackrest state=latest update_cache=yes"</code></pre>
+                </div>
+            </div>
+
+            <!-- 3.2 WAL lag / archive-push -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-warning text-dark">WAL Lag</span>
+                    <h6 class="fw-bold mb-0 text-white">archive-push failures and WAL files piling up in pg_wal</h6>
+                </div>
+                <p class="small text-muted mb-2">If PostgreSQL cannot archive WAL segments, the disk on the DB server may fill up and the database may crash. Checks on the <strong>DB server</strong>:</p>
+                <ul class="small text-muted ps-3 mb-2">
+                    <li>Archiving status: <code>SELECT * FROM pg_stat_archiver;</code> (<code>failed_count</code>, <code>last_failed_wal</code>, <code>last_failed_time</code>) and <code>SHOW archive_command;</code></li>
+                    <li>SSH to the backup server: <code>sudo -u postgres ssh pgbackrest@backup.example.com true</code></li>
+                    <li>Archiving log: <code>/var/log/pgbackrest/&lt;stanza&gt;-archive-push*.log</code> (with <code>archive-async</code> also <code>-archive-push-async.log</code> and the spool in <code>spool-path</code>, default <code>/var/spool/pgbackrest</code>)</li>
+                    <li>Check of the whole path from the backup server: <code>sudo -u pgbackrest pgbackrest --stanza=&lt;stanza&gt; check</code> (forces a WAL switch and waits for it to be archived)</li>
+                </ul>
+            </div>
+
+            <!-- 3.3 Repo lock error -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-danger">Lock Error [050]</span>
+                    <h6 class="fw-bold mb-0 text-white">Stanza lock (unable to acquire lock)</h6>
+                </div>
+                <p class="small text-muted mb-2">Error <code>[050]</code> means another pgBackRest operation is running for the stanza — a backup, verify or expire. <code>archive-push</code>/<code>archive-get</code> and <code>check</code> do not block backups. Stanza details → History → <em>Errors</em> shows what the run collided with.</p>
+                <div class="alert alert-danger small mb-2">
+                    <strong>Warning about deleting by hand:</strong> NEVER remove files in <code>/tmp/pgbackrest/</code> with <code>rm</code>! pgBackRest uses <code>flock()</code> kernel locks. The lock is held in the kernel by the running process — deleting the file from the filesystem does not stop the process, but lets a new process create a conflicting lock, which leads to several processes writing to the repository at once and to irreversible data corruption!
+                </div>
+                <div class="code-box bg-dark p-3 rounded position-relative">
+                    <pre class="m-0 font-monospace text-light small"><code>STANZA=
+pgrep -af "pgbackrest.*--stanza=${STANZA:?set STANZA}( |$)" | grep -v -- ':remote'</code></pre>
+                    <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                            @click="copyFromBlock($event, 'trouble-lock')">
+                        [[ copiedKey === 'trouble-lock' ? '✓ Copied' : 'Copy' ]]
+                    </button>
+                </div>
+                <div class="small text-muted mt-2">On the backup server; empty output = nothing is running. Then validate: <code>sudo -u pgbackrest pgbackrest --stanza=&lt;stanza&gt; check</code>.</div>
+            </div>
+
+            <!-- 3.4 AD / LDAPS -->
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-info text-dark">Authentication</span>
+                    <h6 class="fw-bold mb-0 text-white">LDAPS / Active Directory problems and the break-glass emergency account</h6>
+                </div>
+                <p class="small text-muted mb-2">If signing in with a domain account fails, check the connection to the domain controller on TCP port 636 and the validity of the TLS certificate (the dashboard also checks it itself — AD status in Zabbix and in <code>/api/health</code>).</p>
+                <div class="code-box bg-dark p-3 rounded position-relative">
+                    <pre class="m-0 font-monospace text-light small"><code>openssl s_client -connect dc01.example.com:636 -showcerts &lt; /dev/null</code></pre>
+                    <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                            @click="copyFromBlock($event, 'trouble-ad')">
+                        [[ copiedKey === 'trouble-ad' ? '✓ Copied' : 'Copy' ]]
+                    </button>
+                </div>
+                <div class="small text-muted mt-2">
+                    <strong>Break-glass:</strong> the local account <code>DASHBOARD_USER</code> from <code>/etc/pgbrdashboard/environment</code>; the password is stored as a hash in <code>/opt/pgbrdashboard/data/dashboard_pass.hash</code> (without this file local sign-in does not work). Sign in at <code>https://pgbackrest.example.com/login</code>.
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div v-show="activeSection === 'all' || activeSection === 'architecture'" class="card border-0 shadow-sm rounded-4">
+        <div class="card-header py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">4. Architecture and network flows</h5>
+            <span class="badge bg-secondary">INFRASTRUCTURE</span>
+        </div>
+        <div class="card-body">
+
+            <div class="mb-4">
+                <h6 class="fw-bold text-accent">4.1 Network ports and communication</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>Protocol / Port</th>
+                                <th>Source</th>
+                                <th>Destination</th>
+                                <th>Purpose</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>TCP 22</code> (SSH)</td>
+                                <td>Backup server backup.example.com (<code>pgbackrest</code>)</td>
+                                <td>DB servers</td>
+                                <td>Backups, <code>check</code>, <code>verify</code> — pgBackRest remote protocol (initiated by the backup server)</td>
+                            </tr>
+                            <tr>
+                                <td><code>TCP 22</code> (SSH)</td>
+                                <td>DB servers (<code>postgres</code>)</td>
+                                <td>Backup server backup.example.com (<code>pgbackrest</code>)</td>
+                                <td><code>archive-push</code> / <code>archive-get</code> (WAL), restore</td>
+                            </tr>
+                            <tr>
+                                <td><code>TCP 443</code> (HTTPS)</td>
+                                <td>Users, Zabbix</td>
+                                <td>HAProxy (<code>pgbackrest.example.com</code>)</td>
+                                <td>Web interface, REST API, <code>/api/zabbix</code> (token in a header)</td>
+                            </tr>
+                            <tr>
+                                <td><code>TCP 8080</code></td>
+                                <td>HAProxy</td>
+                                <td>Dashboard backup.example.com:8080 (Gunicorn)</td>
+                                <td>Backend behind HAProxy; health check <code>/healthz</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>TCP 636</code> (LDAPS)</td>
+                                <td>Dashboard (backup server)</td>
+                                <td>Active Directory <code>dc01.example.com</code></td>
+                                <td>Sign-in with domain accounts over TLS</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+
+            <div>
+                <h6 class="fw-bold text-accent">4.2 Separate system services</h6>
+                <p class="small text-muted mb-2">The application runs as two <code>systemd</code> services; scheduling is done by the one holding the <code>data/scheduler.lock</code> lock:</p>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="card h-100 bg-light p-3 border">
+                            <div class="fw-bold text-white mb-1">🌐 pgbrdashboard.service (web)</div>
+                            <div class="small text-muted">
+                                Gunicorn / Flask: dashboard, charts and API. Restarting the web service (e.g. during a deploy) does <strong>not interrupt</strong> running backups — the scheduler runs them.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card h-100 bg-light p-3 border">
+                            <div class="fw-bold text-white mb-1">⏱️ pgbrdashboard-scheduler.service (scheduler)</div>
+                            <div class="small text-muted">
+                                APScheduler: scheduled backups, Sunday verify (with <code>AUTO_PLANS=1</code>), catch-up after an outage; it receives manual backups from the web through a queue. <strong>Restarting the scheduler by hand ends running backups</strong> — that is why a deploy restarts it only when none of its backups or verify runs is in progress.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/guide.js') }}"></script>
+{% endblock %}

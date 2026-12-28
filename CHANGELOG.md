@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.1.0 — English and Slovak interface
+
+**2026-12-28** — FEATURE
+
+- **FEATURE** — the interface is now in English, including the guide, server
+  messages and the CSV report. Switch to Slovak with **SK / ENG** in the top
+  bar; the choice is remembered in the browser (cookie `pbr_lang`).
+- **FEATURE** — `UI_LANG=sk` in `/etc/pgbrdashboard/environment` makes Slovak the
+  default. It also applies to API responses without the cookie, including Zabbix.
+
+Upgrading from v1.0.0 changes the default language to English. Service logs, the
+audit file and the Zabbix template stay in Slovak.
+
 ## v1.0.0 — first public release
 
 **2026-12-28** — FEATURE

@@ -6,16 +6,16 @@
 <div class="report-page" style="padding: 0 0 2rem;">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <h2 class="fw-bold mb-0 text-dark">📋 SLA report zálohovania</h2>
-            <div class="small text-muted" v-if="report">obdobie [[ report.from ]] – [[ report.to ]] · vygenerované [[ pbr.ts(report.generated_at) ]]</div>
+            <h2 class="fw-bold mb-0 text-dark">{% trans %}📋 SLA report zálohovania{% endtrans %}</h2>
+            <div class="small text-muted" v-if="report">{% trans %}obdobie [[ report.from ]] – [[ report.to ]] · vygenerované [[ pbr.ts(report.generated_at) ]]{% endtrans %}</div>
         </div>
         <div class="d-flex gap-2 no-print">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Obdobie">
+            <div class="btn-group btn-group-sm" role="group" aria-label="{{ _('Obdobie') }}">
                 <button v-for="n in [7, 30, 90]" :key="n" type="button" @click="setDays(n)"
-                        :class="['btn', days === n ? 'btn-primary' : 'btn-outline-secondary']">[[ n ]] dní</button>
+                        :class="['btn', days === n ? 'btn-primary' : 'btn-outline-secondary']">{% trans %}[[ n ]] dní{% endtrans %}</button>
             </div>
             <a :href="'/api/report.csv?days=' + days" class="btn btn-sm btn-outline-secondary">📥 CSV</a>
-            <button type="button" class="btn btn-sm btn-outline-secondary" @click="print">🖨 Tlač / PDF</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @click="print">{% trans %}🖨 Tlač / PDF{% endtrans %}</button>
         </div>
     </div>
 
@@ -24,20 +24,20 @@
     <template v-else>
         <div class="row g-2 mb-3 detail-grid">
             <div class="col-6 col-md-3"><div class="detail-cell">
-                <label class="small text-muted text-uppercase d-block fs-sm">Stanzy vyhovujú</label>
+                <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Stanzy vyhovujú{% endtrans %}</label>
                 <span class="fs-4 fw-bold" :class="report.summary.fail ? 'text-warning' : 'text-success'">[[ report.summary.ok ]] / [[ report.summary.stanzas ]]</span>
             </div></div>
             <div class="col-6 col-md-3"><div class="detail-cell">
-                <label class="small text-muted text-uppercase d-block fs-sm">Nevyhovujú</label>
+                <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Nevyhovujú{% endtrans %}</label>
                 <span class="fs-4 fw-bold" :class="report.summary.fail ? 'text-danger' : 'text-muted'">[[ report.summary.fail ]]</span>
-                <span v-if="report.summary.nodata" class="text-muted small"> + [[ report.summary.nodata ]] bez záloh</span>
+                <span v-if="report.summary.nodata" class="text-muted small"> {% trans %}+ [[ report.summary.nodata ]] bez záloh{% endtrans %}</span>
             </div></div>
             <div class="col-6 col-md-3"><div class="detail-cell">
-                <label class="small text-muted text-uppercase d-block fs-sm">Zlyhané behy záloh</label>
+                <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Zlyhané behy záloh{% endtrans %}</label>
                 <span class="fs-4 fw-bold" :class="report.summary.failed_runs ? 'text-warning' : 'text-muted'">[[ report.summary.failed_runs ]]</span>
             </div></div>
             <div class="col-6 col-md-3"><div class="detail-cell">
-                <label class="small text-muted text-uppercase d-block fs-sm">Verify s chybou</label>
+                <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Verify s chybou{% endtrans %}</label>
                 <span class="fs-4 fw-bold" :class="report.summary.verify_error ? 'text-danger' : 'text-muted'">[[ report.summary.verify_error ]]</span>
             </div></div>
         </div>
@@ -47,11 +47,11 @@
                 <table class="table table-hover mb-0 align-middle small table-sticky">
                     <thead class="bg-light text-uppercase fw-bold fs-sm">
                         <tr>
-                            <th class="ps-3">Stanza</th><th>Výsledok</th>
-                            <th class="text-end" title="% dní s aspoň jednou úspešnou zálohou (bez dneška)">Pokrytie dní</th>
-                            <th class="text-end" title="najdlhší čas bez úspešnej zálohy v období (aj po teraz) / limit z plánu">Najdlhšia medzera</th>
-                            <th class="text-end">Zálohy</th><th class="text-end">Zlyhané behy</th>
-                            <th>Verify v období</th><th class="pe-3">Posledný verify</th>
+                            <th class="ps-3">Stanza</th><th>{% trans %}Výsledok{% endtrans %}</th>
+                            <th class="text-end" title="{{ _('% dní s aspoň jednou úspešnou zálohou (bez dneška)') }}">{% trans %}Pokrytie dní{% endtrans %}</th>
+                            <th class="text-end" title="{{ _('najdlhší čas bez úspešnej zálohy v období (aj po teraz) / limit z plánu') }}">{% trans %}Najdlhšia medzera{% endtrans %}</th>
+                            <th class="text-end">{% trans %}Zálohy{% endtrans %}</th><th class="text-end">{% trans %}Zlyhané behy{% endtrans %}</th>
+                            <th>{% trans %}Verify v období{% endtrans %}</th><th class="pe-3">{% trans %}Posledný verify{% endtrans %}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -60,10 +60,10 @@
                             <td class="ps-3 text-nowrap">
                                 <a :href="'/stanza/' + encodeURIComponent(r.stanza)" class="fw-bold">[[ r.stanza ]]</a>
                                 <span class="badge ms-1 fs-xxs" :class="r.env === 'prod' ? 'bg-danger' : 'bg-secondary'">[[ r.env.toUpperCase() ]]</span>
-                                <span v-if="r.maintenance" class="badge bg-secondary ms-1 fs-xxs">🛠 ÚDRŽBA</span>
+                                <span v-if="r.maintenance" class="badge bg-secondary ms-1 fs-xxs">{% trans %}🛠 ÚDRŽBA{% endtrans %}</span>
                             </td>
                             <td><span :class="['badge', statusCls(r.status)]">[[ statusLabel(r.status) ]]</span></td>
-                            <td class="text-end text-nowrap" :title="r.days_counted + ' dní v období (od najstaršej zálohy v repozitári)'">
+                            <td class="text-end text-nowrap" :title="r.days_counted + $t(' dní v období (od najstaršej zálohy v repozitári)')">
                                 <span :class="pctCls(r.days_ok_pct)">[[ r.days_ok_pct == null ? '—' : r.days_ok_pct + ' %' ]]</span>
                                 <span class="text-muted fs-md"> / [[ r.days_counted ]] d</span>
                             </td>
@@ -73,7 +73,7 @@
                             </td>
                             <td class="text-end">[[ r.backups ]]</td>
                             <td class="text-end" :class="r.failed_runs ? 'text-warning fw-bold' : 'text-muted'">
-                                <a v-if="r.failed_runs" :href="'/stanza/' + encodeURIComponent(r.stanza) + '?f=error'" class="text-warning" title="zobraziť zlyhané behy a log">[[ r.failed_runs ]]</a>
+                                <a v-if="r.failed_runs" :href="'/stanza/' + encodeURIComponent(r.stanza) + '?f=error'" class="text-warning" title="{{ _('zobraziť zlyhané behy a log') }}">[[ r.failed_runs ]]</a>
                                 <template v-else>[[ r.failed_runs ]]</template>
                             </td>
                             <td class="text-nowrap">
@@ -82,7 +82,7 @@
                             </td>
                             <td class="pe-3 text-nowrap">
                                 <span v-if="r.last_verify" :class="r.last_verify_status === 'OK' ? 'text-success' : 'text-danger'">[[ r.last_verify ]]</span>
-                                <span v-else class="text-muted">nikdy</span>
+                                <span v-else class="text-muted">{% trans %}nikdy{% endtrans %}</span>
                             </td>
                         </tr>
                         <!-- prečo zálohy zlyhali — bežnou rečou; log je v detaile stanzy -->
@@ -94,8 +94,8 @@
                                     <span>[[ f.cause ]] <span class="text-muted">[[ f.hint ]]</span></span>
                                 </div>
                                 <div v-if="r.failed_runs > r.failures.length" class="small text-muted">
-                                    … a ďalšie ([[ r.failed_runs ]] spolu) —
-                                    <a :href="'/stanza/' + encodeURIComponent(r.stanza) + '?f=error'">všetky s logom</a>
+                                    {% trans %}… a ďalšie ([[ r.failed_runs ]] spolu) —{% endtrans %}
+                                    <a :href="'/stanza/' + encodeURIComponent(r.stanza) + '?f=error'">{% trans %}všetky s logom{% endtrans %}</a>
                                 </div>
                             </td>
                         </tr>
@@ -105,10 +105,10 @@
             </div>
         </div>
         <p class="small text-muted mt-3 mb-0">
-            <strong>Vyhovuje</strong> = najdlhšia medzera medzi úspešnými zálohami neprekročila limit plánu (2× interval + 30 min,
+            {% trans %}<strong>Vyhovuje</strong> = najdlhšia medzera medzi úspešnými zálohami neprekročila limit plánu (2× interval + 30 min,
             rovnako ako štítok ZASTARANÁ) a žiadny verify v období nezlyhal. Pokrytie sa počíta od najstaršej zálohy, ktorú
-            repozitár ešte drží (staršie zmazala retencia). Zlyhané behy a výsledky verify sú v audite.
-            <span v-if="report.summary.not_in_conf.length"> Stanzy mimo pgbackrest.conf: [[ report.summary.not_in_conf.join(', ') ]].</span>
+            repozitár ešte drží (staršie zmazala retencia). Zlyhané behy a výsledky verify sú v audite.{% endtrans %}
+            <span v-if="report.summary.not_in_conf.length"> {% trans %}Stanzy mimo pgbackrest.conf: [[ report.summary.not_in_conf.join(', ') ]].{% endtrans %}</span>
         </p>
     </template>
 </div>

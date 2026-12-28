@@ -15,6 +15,7 @@ import time
 from datetime import datetime
 
 import audit
+import i18n
 from log_logic import LOG_PATH, _parse_log_ts
 from scheduler_logic import verify_logpath
 
@@ -139,5 +140,5 @@ def summaries(since, limit=5, prefix='backup.'):
 
 def csv_text(summary):
     """Príčiny do jedného stĺpca CSV: '2026-10-02 05:45 DIFF: …; …'."""
-    return '; '.join(f"{datetime.fromtimestamp(i['started']).strftime('%Y-%m-%d %H:%M')} {i['what']}: {i['cause']}"
+    return '; '.join(f"{datetime.fromtimestamp(i['started']).strftime('%Y-%m-%d %H:%M')} {i18n.localize(i['what'])}: {i18n.localize(i['cause'])}"
                      for i in (summary or {}).get('items', []))

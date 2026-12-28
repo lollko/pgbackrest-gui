@@ -133,9 +133,9 @@ failed_at = int((datetime.fromtimestamp(NOW).replace(hour=3, minute=15, second=0
 audit.append({'ts': failed_at + 64, 'action': 'backup.finished', 'result': 'error', 'user': 'system', 'auth': 'system',
               'stanza': FAILED[0], 'type': 'diff', 'trigger': 'plan', 'rc': 82, 'started': failed_at, 'duration_s': 64})
 for ago, action, user, extra in [
-        (90000, 'login', 'anna.dba@example.com', {}),
+        (90000, 'auth.login', 'anna.dba@example.com', {}),
         (88200, 'backup.start', 'anna.dba@example.com', {'stanza': 'prod-warehouse', 'type': 'diff'}),
-        (3000, 'login', 'admin', {})]:
+        (3000, 'auth.login', 'admin', {})]:
     audit.append({'ts': NOW - ago, 'action': action, 'result': 'ok', 'user': user,
                   'auth': 'local' if user == 'admin' else 'ldap', 'ip': '198.51.100.20', **extra})
 write('data/audit.jsonl', ''.join(json.dumps(a) + '\n' for a in sorted(audit, key=lambda a: a['ts'])))

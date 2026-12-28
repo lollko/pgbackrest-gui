@@ -1,0 +1,7 @@
+{# prepínač jazyka (base.html, login.html); aktívny jazyk nie je odkaz #}
+<span class="small" style="color:var(--text3); white-space:nowrap;" role="group" aria-label="{{ _('Jazyk') }}">
+    {%- for code, label in langs.items() %}{% if not loop.first %} / {% endif %}
+    {%- if code == lang %}<strong style="color:var(--text);" aria-current="true">{{ label }}</strong>
+    {%- else %}<a href="{{ url_for('set_language', code=code, next=request.full_path) }}" style="color:var(--accent); text-decoration:none;" data-lang="{{ code }}" hreflang="{{ code }}">{{ label }}</a>
+    {%- endif %}{% endfor -%}
+</span>

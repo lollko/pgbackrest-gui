@@ -73,6 +73,9 @@ PBR_VERIFY_DIR=/opt/pgbrdashboard/logs/verify
 #CAPACITY_KEEP_DAYS=400
 
 # --- Options ---
+# Interface language until a user picks one with the switch: en (default) or sk
+#UI_LANG=en
+
 # 1 = plan backups automatically: every stanza without its own plan gets a weekly full
 # and daily diff (prod also incr every 2 h), and every stanza a weekly verify; an overdue
 # verify starts minutes after the service. Remove existing pgBackRest cron jobs first.

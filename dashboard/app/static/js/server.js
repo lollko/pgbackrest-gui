@@ -1,4 +1,4 @@
-const { createApp } = Vue;
+const { createApp } = pbr;
 createApp({
     delimiters: ['[[', ']]'],
     data() {
@@ -11,7 +11,7 @@ createApp({
         // všetky údaje stránky Server jedným volaním
         async load() {
             const res = await pbr.api('/api/server/health');
-            if (!res.ok) { this.loadError = 'Nepodarilo sa načítať: ' + pbr.apiError(res); return; }
+            if (!res.ok) { this.loadError = pbr.t('Nepodarilo sa načítať: ') + pbr.apiError(res); return; }
             const d = res.data;
             this.loadavg = d.loadavg || {};
             this.memory = d.memory || {};

@@ -19,6 +19,7 @@ from itertools import pairwise
 
 import audit
 import failures_logic
+import i18n
 import maintenance
 import timeline_logic
 from monitoring_logic import get_pgbr_info, read_conf_stanzas
@@ -121,7 +122,7 @@ def to_csv(report):
     """Report ako CSV (oddeľovač ';' a BOM — Excel s českým/slovenským nastavením)."""
     out = io.StringIO()
     w = csv.writer(out, delimiter=';')
-    w.writerow([label for _, label in FIELDS])
+    w.writerow([i18n.localize(label) for _, label in FIELDS])
     for r in report['rows']:
         w.writerow(['' if r[k] is None else r[k] for k, _ in FIELDS])
     return '﻿' + out.getvalue()

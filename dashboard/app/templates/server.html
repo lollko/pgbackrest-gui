@@ -6,7 +6,7 @@
     <div class="col-12 p-4">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h2 class="fw-bold m-0 text-dark">🖥️ Backup server — health</h2>
-            <span class="small text-muted">auto-refresh každých [[ refreshSec ]]s · posledné: [[ lastUpdate ]]</span>
+            <span class="small text-muted">{% trans %}auto-refresh každých [[ refreshSec ]]s · posledné: [[ lastUpdate ]]{% endtrans %}</span>
         </div>
 
         <div v-if="loadError" class="alert alert-danger">⚠ [[ loadError ]]</div>
@@ -41,7 +41,7 @@
             <div class="col-md-4">
                 <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
                     <div class="card-body p-3">
-                        <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">Pamäť</label>
+                        <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">{% trans %}Pamäť{% endtrans %}</label>
                         <div class="progress mb-2" style="height:10px; border-radius:5px;">
                             <div class="progress-bar" :style="{width: (memory.used_pct || 0) + '%'}"
                                  :class="memory.used_pct > 90 ? 'bg-danger' : memory.used_pct > 75 ? 'bg-warning' : 'bg-success'"></div>
@@ -51,7 +51,7 @@
                             <span>[[ memory.used_pct != null ? memory.used_pct + '%' : '—' ]]</span>
                         </div>
                         <div class="small text-muted mt-1 fs-md">
-                            dostupné: [[ memory.available_mb || '—' ]] MB
+                            {% trans %}dostupné: [[ memory.available_mb || '—' ]] MB{% endtrans %}
                         </div>
                     </div>
                 </div>
@@ -70,7 +70,7 @@
                             <span>[[ disk.percent ]]%</span>
                         </div>
                         <div class="small text-muted mt-1 fs-md">
-                            voľné: [[ disk.free ]] GB
+                            {% trans %}voľné: [[ disk.free ]] GB{% endtrans %}
                         </div>
                     </div>
                 </div>
@@ -84,18 +84,18 @@
                     <div class="card-body p-3">
                         <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">WAL spool (archive-async)</label>
                         <div v-if="!spool.exists" class="small text-muted">
-                            <code>[[ spool.path ]]</code> neexistuje<br>
-                            <span class="text-muted fs-md">(archive-async=y zrejme nie je zapnutý)</span>
+                            {% trans %}<code>[[ spool.path ]]</code> neexistuje{% endtrans %}<br>
+                            <span class="text-muted fs-md">{% trans %}(archive-async=y zrejme nie je zapnutý){% endtrans %}</span>
                         </div>
                         <div v-else>
                             <div class="fw-bold fs-5" :class="spool.size_bytes > 1e9 ? 'text-warning' : 'text-success'">
                                 [[ fmtBytes(spool.size_bytes) ]]
                             </div>
                             <div class="small text-muted fs-md">
-                                [[ spool.file_count ]] súborov · <code>[[ spool.path ]]</code>
+                                {% trans %}[[ spool.file_count ]] súborov · <code>[[ spool.path ]]</code>{% endtrans %}
                             </div>
                             <div v-if="spool.size_bytes > 1e9" class="small text-warning mt-1" style="font-size:0.7rem;">
-                                ⚠ spool sa kopí — archive-push zaostáva
+                                {% trans %}⚠ spool sa kopí — archive-push zaostáva{% endtrans %}
                             </div>
                         </div>
                     </div>
@@ -106,10 +106,10 @@
                 <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
                     <div class="card-body p-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="small fw-bold text-muted text-uppercase fs-sm">Bežiace zálohy (z repo)</label>
+                            <label class="small fw-bold text-muted text-uppercase fs-sm">{% trans %}Bežiace zálohy (z repo){% endtrans %}</label>
                             <span class="badge bg-secondary">[[ active_backups.length ]]</span>
                         </div>
-                        <div v-if="!active_backups.length" class="small text-muted">Žiadne aktuálne bežiace zálohy.</div>
+                        <div v-if="!active_backups.length" class="small text-muted">{% trans %}Žiadne aktuálne bežiace zálohy.{% endtrans %}</div>
                         <div v-else>
                             <div v-for="b in active_backups" :key="b.stanza + b.label" class="mb-2 pb-2 border-bottom small">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
@@ -123,12 +123,12 @@
                                     <span class="badge bg-secondary pulse">[[ fmtBytes(b.temp_size_bytes) ]]</span>
                                 </div>
                                 <div class="text-muted fs-sm">
-                                    beží [[ fmtElapsed(b.age_s) ]] · [[ b.file_count ]] súborov
+                                    {% trans %}beží [[ fmtElapsed(b.age_s) ]] · [[ b.file_count ]] súborov{% endtrans %}
                                 </div>
                             </div>
                         </div>
                         <div class="small text-muted mt-2 fs-sm">
-                            Detekcia podľa adresára v <code>repo/backup/&lt;stanza&gt;/</code> bez <code>backup.manifest</code> — vidí aj zálohy spustené mimo dashboardu (cron, CLI).
+                            {% trans %}Detekcia podľa adresára v <code>repo/backup/&lt;stanza&gt;/</code> bez <code>backup.manifest</code> — vidí aj zálohy spustené mimo dashboardu (cron, CLI).{% endtrans %}
                         </div>
                     </div>
                 </div>
@@ -138,13 +138,13 @@
                 <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
                     <div class="card-body p-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="small fw-bold text-muted text-uppercase fs-sm">Aktívne pgBackRest procesy</label>
+                            <label class="small fw-bold text-muted text-uppercase fs-sm">{% trans %}Aktívne pgBackRest procesy{% endtrans %}</label>
                             <span class="badge bg-secondary">[[ processes.length ]]</span>
                         </div>
-                        <div v-if="!processes.length" class="small text-muted">Žiadne aktívne procesy.</div>
+                        <div v-if="!processes.length" class="small text-muted">{% trans %}Žiadne aktívne procesy.{% endtrans %}</div>
                         <table v-else class="table table-sm mb-0 align-middle fs-lg">
                             <thead><tr class="text-muted text-uppercase fs-sm">
-                                <th>PID</th><th>Beží</th><th>Príkaz</th>
+                                <th>PID</th><th>{% trans %}Beží{% endtrans %}</th><th>{% trans %}Príkaz{% endtrans %}</th>
                             </tr></thead>
                             <tbody>
                                 <tr v-for="p in processes" :key="p.pid">
@@ -164,8 +164,8 @@
             <div class="card-header bg-white py-3 border-bottom">
                 <h5 class="m-0 fw-bold text-secondary small text-uppercase">WAL archive lag per stanza</h5>
                 <div class="small text-muted mt-1 fs-md">
-                    Čas posledného archivovaného WAL segmentu (súbor v repozitári). Ak rastie, archive-push
-                    zaostáva alebo zlyháva — alebo je DB nečinná (neprodukčné stanzy bez zápisov WAL negenerujú).
+                    {% trans %}Čas posledného archivovaného WAL segmentu (súbor v repozitári). Ak rastie, archive-push
+                    zaostáva alebo zlyháva — alebo je DB nečinná (neprodukčné stanzy bez zápisov WAL negenerujú).{% endtrans %}
                 </div>
             </div>
             <div class="card-body p-0">
@@ -173,8 +173,8 @@
                     <thead class="bg-light text-uppercase small fw-bold">
                         <tr>
                             <th class="ps-4 py-3">Stanza</th>
-                            <th>Posledný push</th>
-                            <th>Vek</th>
+                            <th>{% trans %}Posledný push{% endtrans %}</th>
+                            <th>{% trans %}Vek{% endtrans %}</th>
                             <th class="pe-4">Status</th>
                         </tr>
                     </thead>
@@ -184,7 +184,7 @@
                             <td class="small text-muted">
                                 [[ fmtTs(info.last_push_ts) ]]
                                 <span v-if="info.source === 'observed'" class="badge bg-secondary ms-1 fs-xs"
-                                      title="WAL súbor v repozitári sa nenašiel — čas je z pozorovania od štartu dashboardu">odhad</span>
+                                      title="{{ _('WAL súbor v repozitári sa nenašiel — čas je z pozorovania od štartu dashboardu') }}">{% trans %}odhad{% endtrans %}</span>
                             </td>
                             <td>
                                 <span :class="['badge', walAgeClass(info.age_s, info.env)]">
@@ -192,14 +192,14 @@
                                 </span>
                             </td>
                             <td class="pe-4">
-                                <span v-if="info.age_s == null" class="badge bg-secondary">neznámy</span>
+                                <span v-if="info.age_s == null" class="badge bg-secondary">{% trans %}neznámy{% endtrans %}</span>
                                 <span v-else-if="info.age_s < 300" class="badge bg-success">OK</span>
-                                <span v-else-if="info.age_s < 3600" class="badge bg-warning text-dark">zaostáva</span>
-                                <span v-else-if="info.env !== 'prod'" class="badge bg-secondary" title="Neprodukčná DB — dlhá pauza môže byť len nečinnosť">bez nového WAL</span>
-                                <span v-else class="badge bg-danger">kritické</span>
+                                <span v-else-if="info.age_s < 3600" class="badge bg-warning text-dark">{% trans %}zaostáva{% endtrans %}</span>
+                                <span v-else-if="info.env !== 'prod'" class="badge bg-secondary" title="{{ _('Neprodukčná DB — dlhá pauza môže byť len nečinnosť') }}">{% trans %}bez nového WAL{% endtrans %}</span>
+                                <span v-else class="badge bg-danger">{% trans %}kritické{% endtrans %}</span>
                             </td>
                         </tr>
-                        <tr v-if="!Object.keys(wal_lag).length"><td colspan="4" class="text-center text-muted py-4 small">Žiadne stanzy.</td></tr>
+                        <tr v-if="!Object.keys(wal_lag).length"><td colspan="4" class="text-center text-muted py-4 small">{% trans %}Žiadne stanzy.{% endtrans %}</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -212,20 +212,20 @@
             <div class="card border-0 shadow-sm rounded-4">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="fw-bold text-uppercase small text-secondary mb-0">🔬 Automatické Verify Plány</h6>
+                        <h6 class="fw-bold text-uppercase small text-secondary mb-0">{% trans %}🔬 Automatické Verify Plány{% endtrans %}</h6>
                         <span class="badge bg-secondary">[[ verifyJobs.length ]]</span>
                     </div>
                     {% if auto_plans %}
-                    <p class="small text-muted mb-3">Automaticky vytvorené verify joby — každú nedeľu, rozložené po hodinách.</p>
+                    <p class="small text-muted mb-3">{% trans %}Automaticky vytvorené verify joby — každú nedeľu, rozložené po hodinách.{% endtrans %}</p>
                     {% else %}
-                    <p class="small text-muted mb-3">Vypnuté. Zapneš ich nastavením <code>AUTO_PLANS=1</code> a reštartom služby.</p>
+                    <p class="small text-muted mb-3">{% trans %}Vypnuté. Zapneš ich nastavením <code>AUTO_PLANS=1</code> a reštartom služby.{% endtrans %}</p>
                     {% endif %}
                     <table class="table table-sm table-hover mb-0" style="font-size:0.82rem;">
                         <thead>
                             <tr class="text-muted small text-uppercase">
                                 <th>Stanza</th>
-                                <th>Plán</th>
-                                <th>Nasledujúci beh</th>
+                                <th>{% trans %}Plán{% endtrans %}</th>
+                                <th>{% trans %}Nasledujúci beh{% endtrans %}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -235,7 +235,7 @@
                                 <td class="text-muted">[[ job.next_run || '—' ]]</td>
                             </tr>
                             <tr v-if="!verifyJobs.length">
-                                <td colspan="3" class="text-center text-muted py-4 small">Žiadne verify joby.</td>
+                                <td colspan="3" class="text-center text-muted py-4 small">{% trans %}Žiadne verify joby.{% endtrans %}</td>
                             </tr>
                         </tbody>
                     </table>

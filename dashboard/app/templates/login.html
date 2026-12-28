@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="sk">
+<html lang="{{ lang }}">
 <head>
 {% include '_head.html' %}
-    <title>Prihlásenie · pgBackRest</title>
+    <title>{% trans %}Prihlásenie · pgBackRest{% endtrans %}</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html, body {
@@ -73,19 +73,20 @@
             </div>
             <form method="POST" action="{{ url_for('auth.login_page', next=request.args.get('next', '')) }}">
                 <div class="field">
-                    <label for="username">Meno</label>
+                    <label for="username">{% trans %}Meno{% endtrans %}</label>
                     <input type="text" id="username" name="username" autofocus autocomplete="username"
-                           placeholder="{{ ('meno@' ~ upn_suffix) if ldap_on and upn_suffix else ('meno@doména' if ldap_on else 'admin') }}">
+                           placeholder="{{ (_('meno') ~ '@' ~ upn_suffix) if ldap_on and upn_suffix else (_('meno@doména') if ldap_on else 'admin') }}">
                 </div>
                 <div class="field">
-                    <label for="password">Heslo</label>
+                    <label for="password">{% trans %}Heslo{% endtrans %}</label>
                     <input type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password">
                 </div>
                 {% if error %}
-                <div class="error">{{ error }}</div>
+                <div class="error">{{ localize(error) }}</div>
                 {% endif %}
-                <button class="btn" type="submit">Prihlásiť</button>
+                <button class="btn" type="submit">{% trans %}Prihlásiť{% endtrans %}</button>
             </form>
+            <div style="margin-top:24px; text-align:center; font-size:12px;">{% include '_lang.html' %}</div>
         </div>
     </div>
 </body>

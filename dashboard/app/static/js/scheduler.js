@@ -1,4 +1,4 @@
-const { createApp } = Vue
+const { createApp } = pbr
 createApp({
     delimiters: ['[[', ']]'],
     data() {
@@ -8,18 +8,18 @@ createApp({
             newSched: { stanza: '', type: 'incr' },
             activeTemplate: '',
             cronParts: [
-                { label: 'minúta (0-59)',      placeholder: '0',  value: '0',  range: [0,59],  error: '' },
-                { label: 'hodina (0-23)',       placeholder: '*',  value: '*',  range: [0,23],  error: '' },
-                { label: 'deň (1-31)',          placeholder: '*',  value: '*',  range: [1,31],  error: '' },
-                { label: 'mesiac (1-12)',       placeholder: '*',  value: '*',  range: [1,12],  error: '' },
-                { label: 'deň týždňa (0-7, 0/7 = ne)', placeholder: '*', value: '*', range: [0,7], error: '' },
+                { label: pbr.t('minúta (0-59)'),      placeholder: '0',  value: '0',  range: [0,59],  error: '' },
+                { label: pbr.t('hodina (0-23)'),       placeholder: '*',  value: '*',  range: [0,23],  error: '' },
+                { label: pbr.t('deň (1-31)'),          placeholder: '*',  value: '*',  range: [1,31],  error: '' },
+                { label: pbr.t('mesiac (1-12)'),       placeholder: '*',  value: '*',  range: [1,12],  error: '' },
+                { label: pbr.t('deň týždňa (0-7, 0/7 = ne)'), placeholder: '*', value: '*', range: [0,7], error: '' },
             ],
             templates: [
-                { label: 'každú hodinu',   cron: ['0','*','*','*','*'] },
-                { label: 'každý deň 2:00', cron: ['0','2','*','*','*'] },
-                { label: 'každú nedeľu',   cron: ['0','2','*','*','0'] },
-                { label: '1. v mesiaci',   cron: ['0','2','1','*','*'] },
-                { label: 'každý pracovný deň', cron: ['0','2','*','*','1-5'] },
+                { label: pbr.t('každú hodinu'),   cron: ['0','*','*','*','*'] },
+                { label: pbr.t('každý deň 2:00'), cron: ['0','2','*','*','*'] },
+                { label: pbr.t('každú nedeľu'),   cron: ['0','2','*','*','0'] },
+                { label: pbr.t('1. v mesiaci'),   cron: ['0','2','1','*','*'] },
+                { label: pbr.t('každý pracovný deň'), cron: ['0','2','*','*','1-5'] },
             ],
             nextRuns: [],
             previewError: '',
@@ -36,16 +36,17 @@ createApp({
         // upozornenie pred pridaním: rovnaký plán už existuje / nahradí AUTO plán
         duplicateWarning() {
             if (!this.newSched.stanza) return ''
-            if (this.exactDuplicate()) return `Plán pre ${this.newSched.stanza} (${this.newSched.type}) s týmto cronom už existuje.`
+            if (this.exactDuplicate()) return pbr.t('Plán pre {stanza} ({type}) s týmto cronom už existuje.', this.newSched)
 
             // rovnaka stanza+typ s inym cronom - len info
             const sameType = this.schedules.filter(s =>
                 s.stanza === this.newSched.stanza && s.type === this.newSched.type
             )
+            const names = { stanza: this.newSched.stanza, type: this.newSched.type.toUpperCase(), cron: (sameType[0] || {}).cron }
             if (sameType.length > 0 && sameType.every(s => this.isAuto(s)))
-                return `${this.newSched.stanza} má automatický ${this.newSched.type.toUpperCase()} plán (${sameType[0].cron}) — nový plán ho nahradí.`
+                return pbr.t('{stanza} má automatický {type} plán ({cron}) — nový plán ho nahradí.', names)
             if (sameType.length > 0)
-                return `${this.newSched.stanza} už má ${this.newSched.type.toUpperCase()} plán (${sameType[0].cron}). Naozaj chceš pridať ďalší?`
+                return pbr.t('{stanza} už má {type} plán ({cron}). Naozaj chceš pridať ďalší?', names)
             return ''
         }
     },
@@ -57,7 +58,7 @@ createApp({
             this.validateAndPreview()
         },
         onCronInput() {
-            this.activeTemplate = 'vlastný'
+            this.activeTemplate = pbr.t('vlastný')
             this.validateAndPreview()
         },
         // kontrola každého poľa cronu (*, čísla, rozsahy, kroky, zoznamy) voči jeho rozsahu
@@ -99,7 +100,7 @@ createApp({
                         part.error = ''
                     }
                 } else {
-                    part.error = 'neplatný formát'
+                    part.error = pbr.t('neplatný formát')
                     valid = false
                 }
             })
@@ -109,7 +110,7 @@ createApp({
         async validateAndPreview() {
             if (!this.validateParts()) {
                 this.nextRuns = []
-                this.previewError = 'Oprav chyby vo výraze'
+                this.previewError = pbr.t('Oprav chyby vo výraze')
                 return
             }
             const res = await pbr.api('/api/cron-preview', { method: 'POST', body: { cron: this.cronString } })
@@ -119,7 +120,7 @@ createApp({
                 this.previewError = ''
             } else {
                 this.nextRuns = []
-                this.previewError = d.message || 'Chyba pri náhľade'
+                this.previewError = d.message || pbr.t('Chyba pri náhľade')
             }
         },
         // stanzy a plány (obnovuje sa každých 30 s)
@@ -129,7 +130,7 @@ createApp({
             if (sch.ok && Array.isArray(sch.data)) this.schedules = sch.data
             // chyba načítania nesmie vyzerať ako „Žiadne aktívne plány“
             const bad = [info, sch].find(r => !r.ok)
-            this.loadError = bad ? 'Nepodarilo sa načítať: ' + pbr.apiError(bad) : ''
+            this.loadError = bad ? pbr.t('Nepodarilo sa načítať: ') + pbr.apiError(bad) : ''
         },
         // plán s rovnakou stanzou, typom aj cronom (taký sa nepridá)
         exactDuplicate() {
@@ -147,15 +148,15 @@ createApp({
                 // len varovanie (ina cron hodnota pre rovnaku stanzu+typ) - pyta sa;
                 // predtym bolo tlacidlo pri varovani disabled, takze sem sa nedalo
                 // dostat a vlastny plan namiesto AUTO sa nedal pridat vobec
-                if (!confirm(this.duplicateWarning + '\n\nPokračovať?')) return
+                if (!confirm(this.duplicateWarning + '\n\n' + pbr.t('Pokračovať?'))) return
             }
             const res = await pbr.api('/api/schedules', { method: 'POST', body: { ...this.newSched, cron: this.cronString } })
             const d = res.data
             if (!res.ok) {
-                pbr.toast('Plán sa neuložil: ' + pbr.apiError(res), 'error')
+                pbr.toast(pbr.t('Plán sa neuložil: ') + pbr.apiError(res), 'error')
             } else {
-                pbr.toast(`Plán ${d.type.toUpperCase()} pre ${d.stanza} pridaný`
-                          + (d.replaced_auto ? ' — nahradil automatický plán.' : '.'), 'ok')
+                pbr.toast(pbr.t('Plán {type} pre {stanza} pridaný', { type: d.type.toUpperCase(), stanza: d.stanza })
+                          + (d.replaced_auto ? pbr.t(' — nahradil automatický plán.') : '.'), 'ok')
             }
             this.load()
         },
@@ -164,9 +165,9 @@ createApp({
         isAuto(sch) { return (sch.id || '').startsWith('auto_'); },
         // zmaže plán po potvrdení
         async deleteSchedule(id) {
-            if (!confirm('Zmazať tento plán?')) return
+            if (!confirm(pbr.t('Zmazať tento plán?'))) return
             const res = await pbr.api(`/api/schedules/${encodeURIComponent(id)}`, { method: 'DELETE' })
-            if (!res.ok) pbr.toast('Plán sa nezmazal: ' + pbr.apiError(res), 'error')
+            if (!res.ok) pbr.toast(pbr.t('Plán sa nezmazal: ') + pbr.apiError(res), 'error')
             this.load()
         }
     },

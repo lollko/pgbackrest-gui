@@ -9,10 +9,11 @@ import os
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, jsonify, redirect, render_template, request, session
 
 import audit
 import auth
+import i18n
 import login_guard
 import routes_api
 import routes_schedules
@@ -72,6 +73,12 @@ app.config.update(
 
 limiter.init_app(app)
 
+# {% trans %}…{% endtrans %} a _('…') v šablónach; odsadenie a zalomenie riadkov
+# textu nie je súčasť kľúča prekladu
+app.jinja_env.add_extension('jinja2.ext.i18n')
+app.jinja_env.policies['ext.i18n.trimmed'] = True
+app.jinja_env.install_gettext_callables(i18n.gettext, lambda s, p, n: i18n.gettext(s if n == 1 else p))
+
 
 app.logger.info("pgBackRest Dashboard v%s (%s)", APP_VERSION, VERSION_INFO.get('package') or 'bez balíčka')
 
@@ -82,7 +89,8 @@ def inject_version():
     # verzia v hlavičke každej stránky (base.html, login.html)
     return {'app_version': APP_VERSION, 'auto_plans': auto_plans_enabled(), 'version_info': VERSION_INFO,
             'current_user': session.get('name') or session.get('user') or '',
-            'current_auth': session.get('auth', '')}
+            'current_auth': session.get('auth', ''),
+            'lang': i18n.lang(), 'langs': i18n.LANGS, 'localize': i18n.localize}
 
 
 @app.url_defaults
@@ -114,6 +122,7 @@ for _bp in (auth.bp, routes_api.bp, routes_schedules.bp, routes_server.bp, route
 
 # audit všetkých meniacich /api/* požiadaviek (aj budúcich endpointov)
 app.after_request(audit.after_request)
+app.after_request(i18n.localize_response)
 
 # Plánovač: v tomto procese len keď získa zámok data/scheduler.lock. Keď ho
 # drží samostatná služba pgbrdashboard-scheduler, web len posiela manuálne
@@ -214,7 +223,17 @@ def audit_page():
 @login_required
 def guide_page():
     """Sysadmin Príručka / Runbook (obnova, zálohy, troubleshooting, architektúra)."""
-    return render_template('guide.html')
+    # dlhý súvislý text má vlastnú anglickú šablónu; zhodu príkazov stráži test
+    return render_template('guide_en.html' if i18n.lang() == 'en' else 'guide.html')
+
+
+@app.route('/lang/<any(sk, en):code>')
+def set_language(code):
+    """Zapamätá jazyk v cookie a vráti používateľa na stránku, z ktorej prišiel."""
+    resp = redirect(auth.safe_next(request.args.get('next')))
+    resp.set_cookie(i18n.COOKIE, code, max_age=365 * 86400, samesite='Lax', httponly=True,
+                    secure=app.config['SESSION_COOKIE_SECURE'])
+    return resp
 
 
 @app.route('/healthz')

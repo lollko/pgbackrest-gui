@@ -6,85 +6,85 @@
 <div style="padding: 0 0 2rem;">
     <div class="card border-0 shadow-sm rounded-4 bg-white">
         <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap gap-2 justify-content-between align-items-center">
-            <h5 class="m-0 fw-bold text-secondary small text-uppercase">Audit log — kto, kedy a čo urobil (ľudia aj plánovač)</h5>
-            <span class="small text-muted">[[ loading ? 'načítavam…' : (entries.length + (hasMore ? '+' : '') + ' záznamov') ]]</span>
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">{% trans %}Audit log — kto, kedy a čo urobil (ľudia aj plánovač){% endtrans %}</h5>
+            <span class="small text-muted">[[ loading ? $t('načítavam…') : (entries.length + (hasMore ? '+' : '') + $t(' záznamov')) ]]</span>
         </div>
         <div class="card-body border-bottom">
             <div class="row g-2 align-items-end">
                 <div class="col-md-2">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Hľadať</label>
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">{% trans %}Hľadať{% endtrans %}</label>
                     <input v-model="f.q" @input="reloadDebounced" type="search" class="form-control form-control-sm"
-                           placeholder="stanza, cron, IP, text…" aria-label="Hľadať">
+                           placeholder="stanza, cron, IP, text…" aria-label="{{ _('Hľadať') }}">
                 </div>
                 <div class="col-md-1">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Kto</label>
-                    <select v-model="f.actor" @change="reload" class="form-select form-select-sm" aria-label="Kto">
-                        <option value="">všetci</option>
-                        <option value="user">ľudia</option>
-                        <option value="system">systém</option>
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">{% trans %}Kto{% endtrans %}</label>
+                    <select v-model="f.actor" @change="reload" class="form-select form-select-sm" aria-label="{{ _('Kto') }}">
+                        <option value="">{% trans %}všetci{% endtrans %}</option>
+                        <option value="user">{% trans %}ľudia{% endtrans %}</option>
+                        <option value="system">{% trans %}systém{% endtrans %}</option>
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Akcia</label>
-                    <select v-model="f.action" @change="reload" class="form-select form-select-sm" aria-label="Akcia">
-                        <option value="">všetky</option>
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">{% trans %}Akcia{% endtrans %}</label>
+                    <select v-model="f.action" @change="reload" class="form-select form-select-sm" aria-label="{{ _('Akcia') }}">
+                        <option value="">{% trans %}všetky{% endtrans %}</option>
                         <option v-for="(label, key) in actionGroups" :key="key" :value="key">[[ label ]]</option>
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Používateľ</label>
-                    <input v-model="f.user" @input="reloadDebounced" type="search" class="form-control form-control-sm" placeholder="meno" aria-label="Používateľ">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">{% trans %}Používateľ{% endtrans %}</label>
+                    <input v-model="f.user" @input="reloadDebounced" type="search" class="form-control form-control-sm" placeholder="{{ _('meno') }}" aria-label="{{ _('Používateľ') }}">
                 </div>
                 <div class="col-md-2">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Výsledok</label>
-                    <select v-model="f.result" @change="reload" class="form-select form-select-sm" aria-label="Výsledok">
-                        <option value="">všetky</option>
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">{% trans %}Výsledok{% endtrans %}</label>
+                    <select v-model="f.result" @change="reload" class="form-select form-select-sm" aria-label="{{ _('Výsledok') }}">
+                        <option value="">{% trans %}všetky{% endtrans %}</option>
                         <option v-for="(r, key) in results" :key="key" :value="key">[[ r.label ]]</option>
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Obdobie</label>
-                    <select v-model="f.days" @change="reload" class="form-select form-select-sm" aria-label="Obdobie">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">{% trans %}Obdobie{% endtrans %}</label>
+                    <select v-model="f.days" @change="reload" class="form-select form-select-sm" aria-label="{{ _('Obdobie') }}">
                         <option value="1">24 h</option>
-                        <option value="7">7 dní</option>
-                        <option value="30">30 dní</option>
-                        <option value="0">všetko</option>
+                        <option value="7">{% trans %}7 dní{% endtrans %}</option>
+                        <option value="30">{% trans %}30 dní{% endtrans %}</option>
+                        <option value="0">{% trans %}všetko{% endtrans %}</option>
                     </select>
                 </div>
                 <div class="col-md-1 text-end">
-                    <button type="button" @click="reload" class="btn btn-outline-secondary btn-sm w-100" title="Obnoviť" aria-label="Obnoviť">↻</button>
+                    <button type="button" @click="reload" class="btn btn-outline-secondary btn-sm w-100" title="{{ _('Obnoviť') }}" aria-label="{{ _('Obnoviť') }}">↻</button>
                 </div>
             </div>
         </div>
         <div class="card-body p-0 table-scroll">
             <div v-if="error" class="alert alert-danger m-3 small">[[ error ]]</div>
-            <div v-else-if="!loading && !entries.length" class="text-center text-muted py-5 small">Žiadne záznamy pre zvolený filter.</div>
+            <div v-else-if="!loading && !entries.length" class="text-center text-muted py-5 small">{% trans %}Žiadne záznamy pre zvolený filter.{% endtrans %}</div>
             <table v-else class="table table-hover mb-0 align-middle small table-sticky">
                 <thead class="bg-light text-uppercase fw-bold fs-sm">
                     <tr>
-                        <th class="ps-4 py-3">Čas</th>
-                        <th>Používateľ</th>
-                        <th>Akcia</th>
-                        <th>Podrobnosti</th>
-                        <th>Výsledok</th>
-                        <th class="pe-4">IP klienta</th>
+                        <th class="ps-4 py-3">{% trans %}Čas{% endtrans %}</th>
+                        <th>{% trans %}Používateľ{% endtrans %}</th>
+                        <th>{% trans %}Akcia{% endtrans %}</th>
+                        <th>{% trans %}Podrobnosti{% endtrans %}</th>
+                        <th>{% trans %}Výsledok{% endtrans %}</th>
+                        <th class="pe-4">{% trans %}IP klienta{% endtrans %}</th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr v-for="(e, i) in entries" :key="e.ts + '-' + i">
                         <td class="ps-4 text-nowrap text-muted" :title="ago(e.ts)">[[ pbr.ts(e.ts) ]]</td>
                         <td class="text-nowrap" v-if="e.auth === 'system'">
-                            <span class="text-muted" title="akcia plánovača (nie používateľa)">⚙ systém</span>
+                            <span class="text-muted" title="{{ _('akcia plánovača (nie používateľa)') }}">{% trans %}⚙ systém{% endtrans %}</span>
                         </td>
                         <td class="text-nowrap" v-else>
-                            <span :title="e.auth === 'ldap' ? 'Active Directory' : (e.auth === 'local' ? 'lokálny (núdzový) účet' : '')">[[ e.auth === 'ldap' ? '👤' : (e.auth === 'local' ? '🔑' : '') ]]</span>
+                            <span :title="e.auth === 'ldap' ? 'Active Directory' : (e.auth === 'local' ? $t('lokálny (núdzový) účet') : '')">[[ e.auth === 'ldap' ? '👤' : (e.auth === 'local' ? '🔑' : '') ]]</span>
                             <span class="fw-bold">[[ e.user || '—' ]]</span>
-                            <span v-if="e.auth === 'ldap'" class="badge bg-info text-dark ms-1 fs-xxs" title="účet z Active Directory">AD</span>
+                            <span v-if="e.auth === 'ldap'" class="badge bg-info text-dark ms-1 fs-xxs" title="{{ _('účet z Active Directory') }}">AD</span>
                             <span v-if="e.break_glass" class="badge bg-danger ms-1 fs-xxs"
-                                  title="lokálny núdzový účet použitý pri zapnutom AD prihlásení">BREAK-GLASS</span>
-                            <span v-else-if="e.auth === 'local' && e.break_glass === false" class="badge bg-secondary ms-1 fs-xxs" title="lokálny účet (AD prihlásenie vypnuté)">LOKÁLNY</span>
+                                  title="{{ _('lokálny núdzový účet použitý pri zapnutom AD prihlásení') }}">BREAK-GLASS</span>
+                            <span v-else-if="e.auth === 'local' && e.break_glass === false" class="badge bg-secondary ms-1 fs-xxs" title="{{ _('lokálny účet (AD prihlásenie vypnuté)') }}">{% trans %}LOKÁLNY{% endtrans %}</span>
                             <a v-if="e.sid" href="#" @click.prevent="filterSid(e.sid)" class="ms-1 font-monospace text-muted text-decoration-none fs-xs"
-                               :title="'session ' + e.sid + ' — klik: všetky akcie tejto session'">#[[ e.sid ]]</a>
+                               :title="'session ' + e.sid + $t(' — klik: všetky akcie tejto session')">#[[ e.sid ]]</a>
                         </td>
                         <td class="text-nowrap"><span :class="['badge', actionClass(e.action)]">[[ actionLabel(e.action) ]]</span></td>
                         <td class="text-break" style="max-width:420px;">[[ details(e) ]]</td>
@@ -95,13 +95,13 @@
             </table>
         </div>
         <div class="card-footer bg-white d-flex justify-content-between align-items-center" v-if="offset > 0 || hasMore">
-            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="offset === 0" @click="page(-1)">← Novšie</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="offset === 0" @click="page(-1)">{% trans %}← Novšie{% endtrans %}</button>
             <span class="small text-muted">[[ offset + 1 ]]–[[ offset + entries.length ]]</span>
-            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="!hasMore" @click="page(1)">Staršie →</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="!hasMore" @click="page(1)">{% trans %}Staršie →{% endtrans %}</button>
         </div>
     </div>
-    <p class="small text-muted mt-3 mb-0">Záznamy sú v <code>data/audit.jsonl</code> (rotácia podľa veľkosti) a súčasne v journale služby
-        (<code>journalctl -u pgbrdashboard | grep AUDIT</code>).</p>
+    <p class="small text-muted mt-3 mb-0">{% trans %}Záznamy sú v <code>data/audit.jsonl</code> (rotácia podľa veľkosti) a súčasne v journale služby
+        (<code>journalctl -u pgbrdashboard | grep AUDIT</code>).{% endtrans %}</p>
 </div>
 {% endblock %}
 

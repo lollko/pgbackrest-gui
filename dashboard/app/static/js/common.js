@@ -1,7 +1,24 @@
 // Spolocne formatovacie helpery pre vsetky stranky (predtym kazda
 // stranka mala vlastnu kopiu formatSize/fmtBytes, formatTime/fmtTs a
 // 4 rozne implementacie formatovania trvania).
+//
+// Jazyk stránky (<html lang>): slovenský text je kľúč, anglický preklad je v
+// i18n-en.js (načíta sa len pri angličtine). pbr.t('Vek: {n} h', { n: 5 });
+// v šablónach Vue to isté ako $t (pridáva pbr.createApp).
+const PBR_LANG = document.documentElement.lang === 'en' ? 'en' : 'sk';
+const translate = (text, params = {}) => ((window.PBR_I18N || {})[text] ?? text)
+    .replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+
 window.pbr = {
+    t: translate,
+    // len názvy dní; čísla dátumu sú v oboch jazykoch „28. 12. 2026“ (sk-SK), rovnako
+    // ako ich posiela server — 05/12/2026 by v angličtine nebolo jednoznačné
+    locale: PBR_LANG === 'en' ? 'en-GB' : 'sk-SK',
+    createApp(options) {
+        const app = Vue.createApp(options);
+        app.config.globalProperties.$t = translate;
+        return app;
+    },
     bytes(b, digits = 1) {
         if (!b || b < 1) return '0 B';
         const i = Math.min(4, Math.floor(Math.log(b) / Math.log(1024)));
@@ -21,13 +38,14 @@ window.pbr = {
         return ts ? new Date(ts * 1000).toLocaleString('sk-SK') : empty;
     },
     // „pred 3h 5m“ — relatívny čas (presný patrí do title cez pbr.ts)
-    ago(ts, empty = 'Nikdy') {
+    ago(ts, empty = translate('Nikdy')) {
         if (!ts) return empty;
         const s = Math.max(0, Math.floor(Date.now() / 1000 - ts));
-        if (s < 60) return `pred ${s}s`;
-        if (s < 3600) return `pred ${Math.floor(s / 60)}m`;
-        if (s < 86400) return `pred ${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
-        return `pred ${Math.floor(s / 86400)}d`;
+        const age = s < 60 ? `${s}s`
+            : s < 3600 ? `${Math.floor(s / 60)}m`
+            : s < 86400 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
+            : `${Math.floor(s / 86400)}d`;
+        return translate('pred {age}', { age });
     },
 };
 
@@ -50,7 +68,7 @@ window.pbr.api = async function (url, { method = 'GET', body } = {}) {
     return { ok: r.ok, status: r.status, data };
 };
 // chybová hláška z odpovede pbr.api pre toast
-window.pbr.apiError = res => res.data.error || res.data.message || (res.status ? 'HTTP ' + res.status : 'sieť nedostupná');
+window.pbr.apiError = res => res.data.error || res.data.message || (res.status ? 'HTTP ' + res.status : translate('sieť nedostupná'));
 
 // Toast notifikácia namiesto alert() — neblokuje stránku (polling a
 // progress bežia ďalej), v štýle appky. kind: ok | error | info
@@ -70,7 +88,7 @@ window.pbr.toast = function (msg, kind = 'info', ms = 6000) {
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'btn-close btn-close-white btn-sm ms-2';
-    close.setAttribute('aria-label', 'Zavrieť');
+    close.setAttribute('aria-label', translate('Zavrieť'));
     close.onclick = () => el.remove();
     el.append(text, close);
     box.appendChild(el);
@@ -98,9 +116,11 @@ window.pbr.showWhatsNew = async function () {
     const alert = el('div', 'alert whatsnew mb-3');
     const head = el('div', 'd-flex justify-content-between align-items-start gap-3');
     const title = el('div');
-    title.append(el('strong', '', `🎉 Nové vo v${e.version}`), document.createTextNode(e.title ? ` — ${e.title}` : ''));
+    title.append(el('strong', '', translate('🎉 Nové vo v{version}', { version: e.version })), document.createTextNode(e.title ? ` — ${e.title}` : ''));
     if (e.date) title.append(el('span', 'text-muted small ms-2', e.date));
-    const ok = el('button', 'btn btn-sm btn-outline-secondary flex-shrink-0', 'Rozumiem');
+    // CHANGELOG sa vedie len po slovensky
+    if (PBR_LANG === 'en') title.append(el('span', 'text-muted small ms-2', '(release notes are in Slovak)'));
+    const ok = el('button', 'btn btn-sm btn-outline-secondary flex-shrink-0', translate('Rozumiem'));
     ok.type = 'button';
     ok.onclick = () => {
         try { localStorage.setItem('pbr_seen_version', e.version); } catch { /* private mode */ }
@@ -118,6 +138,12 @@ window.pbr.showWhatsNew = async function () {
     app.before(box);
 };
 window.pbr.showWhatsNew();
+
+// prepínač jazyka: vráti sa na stránku, ktorá je práve otvorená (detail stanzy
+// mení URL cez history.pushState, odkaz zo servera by viedol inam)
+document.querySelectorAll('a[data-lang]').forEach(a => a.addEventListener('click', () => {
+    a.href = `/lang/${a.dataset.lang}?next=` + encodeURIComponent(location.pathname + location.search);
+}));
 
 // Title badge — aktualizuje tab title podla stavu (zaklad = titulok stranky
 // z <title>, predtym natvrdo "pbrDash" nezhodne so zvyskom UI)

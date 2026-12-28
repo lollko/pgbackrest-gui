@@ -1,10 +1,10 @@
 // SLA report: dáta z /api/report, obdobie 7/30/90 dní (pamätá sa v prehliadači).
-const { createApp } = Vue;
+const { createApp } = pbr;
 
 const STATUS = {
-    ok:     { label: 'vyhovuje', cls: 'bg-success' },
-    fail:   { label: 'nevyhovuje', cls: 'bg-danger' },
-    nodata: { label: 'bez záloh', cls: 'bg-warning text-dark' },
+    ok:     { label: pbr.t('vyhovuje'), cls: 'bg-success' },
+    fail:   { label: pbr.t('nevyhovuje'), cls: 'bg-danger' },
+    nodata: { label: pbr.t('bez záloh'), cls: 'bg-warning text-dark' },
 };
 
 createApp({
@@ -19,7 +19,7 @@ createApp({
             this.report = null;
             const res = await pbr.api(`/api/report?days=${this.days}`);
             if (res.ok) { this.report = res.data; this.error = ''; }
-            else this.error = 'Report sa nepodarilo načítať: ' + pbr.apiError(res);
+            else this.error = pbr.t('Report sa nepodarilo načítať: ') + pbr.apiError(res);
         },
         setDays(n) {
             this.days = n;

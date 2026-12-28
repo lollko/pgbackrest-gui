@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sk">
+<html lang="{{ lang }}">
 <head>
 {% include '_head.html' %}
     <title>{% block title %}pgBackRest{% endblock %}</title>
@@ -275,21 +275,22 @@
         <div class="container">
             <a class="navbar-brand" href="{{ url_for('index') }}"><span class="brand-icon">⬡</span> pgBackRest <span style="color:var(--text3); font-weight:400; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em; margin-left:4px;">Control Plane</span></a>
             <span class="badge bg-secondary me-3 fs-sm"
-                  title="{{ [('balík ' ~ version_info.package) if version_info.package else '', ('nasadené ' ~ version_info.deployed) if version_info.deployed else ''] | select | join(' · ') }}">v{{ app_version }}</span>
+                  title="{{ [(_('balík') ~ ' ' ~ version_info.package) if version_info.package else '', (_('nasadené') ~ ' ' ~ version_info.deployed) if version_info.deployed else ''] | select | join(' · ') }}">v{{ app_version }}</span>
             <div class="navbar-nav flex-row gap-1">
                 <a class="nav-link{% if request.endpoint == 'index' %} active{% endif %}" href="{{ url_for('index') }}">Dashboard</a>
-                <a class="nav-link{% if request.endpoint == 'scheduler_page' %} active{% endif %}" href="{{ url_for('scheduler_page') }}">Plánovač</a>
+                <a class="nav-link{% if request.endpoint == 'scheduler_page' %} active{% endif %}" href="{{ url_for('scheduler_page') }}">{% trans %}Plánovač{% endtrans %}</a>
                 <a class="nav-link{% if request.endpoint == 'server_page' %} active{% endif %}" href="{{ url_for('server_page') }}">Server</a>
                 <a class="nav-link{% if request.endpoint == 'report_page' %} active{% endif %}" href="{{ url_for('report_page') }}">Report</a>
                 <a class="nav-link{% if request.endpoint == 'audit_page' %} active{% endif %}" href="{{ url_for('audit_page') }}">Audit</a>
-                <a class="nav-link{% if request.endpoint == 'guide_page' %} active{% endif %}" href="{{ url_for('guide_page') }}">Príručka</a>
+                <a class="nav-link{% if request.endpoint == 'guide_page' %} active{% endif %}" href="{{ url_for('guide_page') }}">{% trans %}Príručka{% endtrans %}</a>
             </div>
             <div class="ms-auto d-flex align-items-center gap-2">
+                {% include '_lang.html' %}
                 {% if current_user %}
-                <span class="small text-muted d-none d-md-inline" title="{{ 'prihlásený cez Active Directory' if current_auth == 'ldap' else 'lokálny (núdzový) účet' }}">
+                <span class="small text-muted d-none d-md-inline" title="{{ _('prihlásený cez Active Directory') if current_auth == 'ldap' else _('lokálny (núdzový) účet') }}">
                     {{ '👤' if current_auth == 'ldap' else '🔑' }} {{ current_user }}</span>
                 {% endif %}
-                <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-secondary btn-sm">Odhlásiť</a>
+                <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-secondary btn-sm">{% trans %}Odhlásiť{% endtrans %}</a>
             </div>
         </div>
     </nav>
@@ -303,6 +304,7 @@
             integrity="sha384-EAm39cvdifYiZjQQxCxStLasDodQMYokBrN5XPuJ7aC/JsQ4vyEUCy/+6hXpcBOW" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"
             integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+    {% if lang == 'en' %}<script src="{{ url_for('static', filename='js/i18n-en.js') }}"></script>{% endif %}
     <script src="{{ url_for('static', filename='js/common.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>

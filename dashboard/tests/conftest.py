@@ -36,6 +36,7 @@ def env(tmp_path_factory):
         'PGBACKREST_CONF': str(d / 'pgbackrest.conf'),
         'SESSION_COOKIE_SECURE': '0',
         'AUTO_PLANS': '1',
+        'UI_LANG': 'sk',        # testy porovnávajú zdrojové (slovenské) hlášky
         'ALLOWED_HOSTS': 'pgbackrest.example.com,localhost,127.0.0.1',
     })
     sys.path.insert(0, os.path.abspath(APP_DIR))

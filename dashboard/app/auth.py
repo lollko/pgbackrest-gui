@@ -12,6 +12,7 @@ from flask import Blueprint, Response, current_app, jsonify, redirect, render_te
 from werkzeug.security import check_password_hash
 
 import audit
+import i18n
 import ldap_auth
 import login_guard
 from extensions import client_ip, failed_login, limiter, login_rate_key
@@ -100,8 +101,8 @@ def login_required(f):
         if not AUTH_CONFIGURED:
             if request.path.startswith('/api/'):
                 return jsonify({"error": "Autentifikácia nie je nakonfigurovaná na serveri"}), 503
-            return Response('Autentifikácia nie je nakonfigurovaná na serveri '
-                            '(chyba LDAP konfigurácia aj hash hesla).', 503,
+            return Response(i18n.localize('Autentifikácia nie je nakonfigurovaná na serveri '
+                                          '(chyba LDAP konfigurácia aj hash hesla).'), 503,
                             {'Content-Type': 'text/plain; charset=utf-8'})
         if not _session_valid():
             revoked = bool(session.get('authenticated'))
@@ -129,7 +130,7 @@ def zabbix_token_required(f):
     return decorated_function
 
 
-def _safe_next(target):
+def safe_next(target):
     """Len relativna cesta v ramci appky. Predtym stacilo startswith('/'),
     takze //evil.example (protocol-relative URL) presmeroval na cudziu domenu."""
     if not target or not target.startswith('/') or target.startswith(('//', '/\\')):
@@ -174,7 +175,7 @@ def _try_login(username, password):
         else:
             log.info("Prihlásenie %s (lokálny účet) z %s", DASHBOARD_USER, ip)
         audit.record('auth.login', 'ok')
-        return redirect(_safe_next(request.args.get('next'))), None
+        return redirect(safe_next(request.args.get('next'))), None
     if not LDAP_ON:
         _local_login(username, password)          # rovnaký čas odpovede aj pre zlé meno
         return None, None
@@ -189,7 +190,7 @@ def _try_login(username, password):
     _start_session(auth='ldap', user=who['user'], name=who['name'], dn=who['dn'], checked_at=time.time())
     log.info("Prihlásenie %s (AD) z %s", who['user'], ip)
     audit.record('auth.login', 'ok')
-    return redirect(_safe_next(request.args.get('next'))), None
+    return redirect(safe_next(request.args.get('next'))), None
 
 
 @bp.route('/login', methods=['GET', 'POST'])

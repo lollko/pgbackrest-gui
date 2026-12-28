@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Plánovač - pgBackRest{% endblock %}
+{% block title %}{% trans %}Plánovač - pgBackRest{% endtrans %}{% endblock %}
 
 {% block content %}
 <!-- id="app" je na vonkajšom <div> v base.html; tu by bolo duplicitné -->
@@ -8,20 +8,20 @@
 
     <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
         <div class="card-body p-4">
-            <h5 class="fw-bold mb-4 text-secondary small text-uppercase">Pridať nový plán</h5>
+            <h5 class="fw-bold mb-4 text-secondary small text-uppercase">{% trans %}Pridať nový plán{% endtrans %}</h5>
 
             <!-- Stanza + Typ -->
             <div class="row g-3 mb-3">
                 <div class="col-md-4">
                     <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Stanza</label>
                     <select v-model="newSched.stanza" class="form-select form-select-sm shadow-sm" aria-label="Stanza">
-                        <option value="" disabled>-- vyber stanzu --</option>
+                        <option value="" disabled>{% trans %}-- vyber stanzu --{% endtrans %}</option>
                         <option v-for="s in stanzas" :key="s.name" :value="s.name">[[ s.name ]]</option>
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Typ zálohy</label>
-                    <select v-model="newSched.type" class="form-select form-select-sm shadow-sm" aria-label="Typ zálohy">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">{% trans %}Typ zálohy{% endtrans %}</label>
+                    <select v-model="newSched.type" class="form-select form-select-sm shadow-sm" aria-label="{{ _('Typ zálohy') }}">
                         <option value="incr">Incremental</option>
                         <option value="diff">Differential</option>
                         <option value="full">Full</option>
@@ -29,7 +29,7 @@
                     </select>
                 </div>
                 <div class="col-md-5">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Šablóny</label>
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">{% trans %}Šablóny{% endtrans %}</label>
                     <div class="d-flex flex-wrap gap-2">
                         <button class="fs-lg" type="button" v-for="t in templates" :key="t.label"
                             @click="applyTemplate(t)"
@@ -61,8 +61,8 @@
                 <div class="d-flex align-items-center gap-2 mb-2">
                     <span class="small text-muted">Cron:</span>
                     <code class="fw-bold">[[ cronString ]]</code>
-                    <span v-if="cronValid" class="badge bg-success ms-1">platný</span>
-                    <span v-else class="badge bg-danger ms-1">neplatný</span>
+                    <span v-if="cronValid" class="badge bg-success ms-1">{% trans %}platný{% endtrans %}</span>
+                    <span v-else class="badge bg-danger ms-1">{% trans %}neplatný{% endtrans %}</span>
                 </div>
                 <div v-if="nextRuns.length" class="d-flex flex-wrap gap-2">
                     <span v-for="run in nextRuns" :key="run"
@@ -82,7 +82,7 @@
             <button type="button" @click="add"
                     :disabled="!newSched.stanza || !cronValid || !!exactDuplicate()"
                     class="btn btn-primary fw-bold shadow-sm">
-                Pridať plán
+                {% trans %}Pridať plán{% endtrans %}
             </button>
         </div>
     </div>
@@ -90,19 +90,19 @@
     <!-- Zoznam plánov -->
     <div class="card border-0 shadow-sm rounded-4 bg-white">
         <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-            <h5 class="m-0 fw-bold text-secondary small text-uppercase">Aktívne plány</h5>
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">{% trans %}Aktívne plány{% endtrans %}</h5>
             <span class="badge bg-secondary">[[ schedules.length ]]</span>
         </div>
         <div class="card-body p-0">
-            <div v-if="schedules.length === 0 && !loadError" class="text-center text-muted py-5 small">Žiadne aktívne plány</div>
+            <div v-if="schedules.length === 0 && !loadError" class="text-center text-muted py-5 small">{% trans %}Žiadne aktívne plány{% endtrans %}</div>
             <table v-else-if="schedules.length" class="table table-hover mb-0 align-middle">
                 <thead class="bg-light text-uppercase small fw-bold">
                     <tr>
                         <th class="ps-4 py-3">Stanza</th>
-                        <th>Typ</th>
+                        <th>{% trans %}Typ{% endtrans %}</th>
                         <th>Cron</th>
-                        <th>Nasledujúci beh</th>
-                        <th class="pe-4 text-end">Akcia</th>
+                        <th>{% trans %}Nasledujúci beh{% endtrans %}</th>
+                        <th class="pe-4 text-end">{% trans %}Akcia{% endtrans %}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -110,7 +110,7 @@
                         <td class="ps-4 fw-bold text-primary small">
                             [[ sch.stanza ]]
                             <span v-if="isAuto(sch)" class="badge bg-secondary ms-1 fs-xs"
-                                  title="Automatický plán — pri každom štarte sa vygeneruje znova. Zmeníš ho tak, že pre stanzu pridáš vlastný plán toho typu.">AUTO</span>
+                                  title="{{ _('Automatický plán — pri každom štarte sa vygeneruje znova. Zmeníš ho tak, že pre stanzu pridáš vlastný plán toho typu.') }}">AUTO</span>
                         </td>
                         <td>
                             <span :class="['badge', sch.type === 'full' ? 'bg-success' : (sch.type === 'diff' ? 'bg-warning text-dark' : 'bg-info')]">
@@ -121,8 +121,8 @@
                         <td class="small text-muted">[[ sch.next_run_str ]]</td>
                         <td class="pe-4 text-end">
                             <button v-if="!isAuto(sch)" type="button" @click="deleteSchedule(sch.id)"
-                                    class="btn btn-outline-danger btn-sm">Zmazať</button>
-                            <span v-else class="small text-muted" title="Pridaj vlastný plán tohto typu — automatický sa pri ďalšom štarte už nevytvorí.">automatický</span>
+                                    class="btn btn-outline-danger btn-sm">{% trans %}Zmazať{% endtrans %}</button>
+                            <span v-else class="small text-muted" title="{{ _('Pridaj vlastný plán tohto typu — automatický sa pri ďalšom štarte už nevytvorí.') }}">{% trans %}automatický{% endtrans %}</span>
                         </td>
                     </tr>
                 </tbody>

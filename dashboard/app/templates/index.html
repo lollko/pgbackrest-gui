@@ -11,15 +11,15 @@
     <div v-if="loadError" class="col-12 mb-3">
         <div class="alert alert-danger d-flex align-items-center justify-content-between mb-0 shadow-sm">
             <span>⚠ [[ loadError ]]</span>
-            <button type="button" @click="load" class="btn btn-sm btn-outline-danger">Skúsiť znova</button>
+            <button type="button" @click="load" class="btn btn-sm btn-outline-danger">{% trans %}Skúsiť znova{% endtrans %}</button>
         </div>
     </div>
 
     <!-- Plánovač (samostatná služba alebo vo webe) neposiela heartbeat — plánované zálohy sa nespúšťajú -->
     <div v-if="metrics.scheduler && !metrics.scheduler.alive" class="col-12 mb-3">
         <div class="alert alert-danger mb-0 shadow-sm">
-            ⛔ <strong>Plánovač záloh nebeží</strong>[[ metrics.scheduler.heartbeat_age_s ? ' (posledný heartbeat pred ' + schedulerAge + ')' : '' ]]
-            — plánované zálohy, verify ani version check sa nespúšťajú.
+            {% trans %}⛔ <strong>Plánovač záloh nebeží</strong>[[ metrics.scheduler.heartbeat_age_s ? $t(' (posledný heartbeat pred ') + schedulerAge + ')' : '' ]]
+            — plánované zálohy, verify ani version check sa nespúšťajú.{% endtrans %}
             <span class="d-block small opacity-75 font-monospace">systemctl status pgbrdashboard-scheduler · journalctl -u pgbrdashboard-scheduler -n 50</span>
         </div>
     </div>
@@ -27,21 +27,21 @@
     <!-- Banner pre sirotky — plány pre stanzy, ktoré v pgBackRest už nie sú -->
     <div v-if="orphans.length" class="col-12 mb-3">
         <div class="alert alert-warning d-flex align-items-center justify-content-between mb-0 shadow-sm">
-            <span>⚠ <strong>[[ orphans.length ]]</strong> plánov pre neexistujúce stanzy: [[ [...new Set(orphans.map(o => o.stanza))].join(', ') ]]</span>
-            <button type="button" @click="cleanupOrphans" class="btn btn-sm btn-outline-warning">Odstrániť všetky</button>
+            <span>{% trans %}⚠ <strong>[[ orphans.length ]]</strong> plánov pre neexistujúce stanzy: [[ [...new Set(orphans.map(o => o.stanza))].join(', ') ]]{% endtrans %}</span>
+            <button type="button" @click="cleanupOrphans" class="btn btn-sm btn-outline-warning">{% trans %}Odstrániť všetky{% endtrans %}</button>
         </div>
     </div>
 
     <div class="col-md-3 bg-white border-end p-4 shadow-sm text-start text-dark">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h5 class="fw-bold text-secondary text-uppercase small mb-0">Zoznam stanz</h5>
-            <a href="/" @click.prevent="showOverview()" class="btn btn-sm btn-outline-primary shadow-sm">📊 Prehľad</a>
+            <h5 class="fw-bold text-secondary text-uppercase small mb-0">{% trans %}Zoznam stanz{% endtrans %}</h5>
+            <a href="/" @click.prevent="showOverview()" class="btn btn-sm btn-outline-primary shadow-sm">{% trans %}📊 Prehľad{% endtrans %}</a>
         </div>
 
         <input v-if="stanzas.length > 6" v-model="sidebarFilter" type="search" class="form-control form-control-sm mb-3"
-               placeholder="hľadať stanzu / IP…" aria-label="Hľadať stanzu">
+               placeholder="{{ _('hľadať stanzu / IP…') }}" aria-label="{{ _('Hľadať stanzu') }}">
         <div class="list-group list-group-flush" style="max-height: 60vh; overflow-y: auto;">
-            <div v-if="sidebarFilter && !filteredStanzas.length" class="small text-muted p-2">Nič nenájdené.</div>
+            <div v-if="sidebarFilter && !filteredStanzas.length" class="small text-muted p-2">{% trans %}Nič nenájdené.{% endtrans %}</div>
             <!-- odkaz: stredné tlačidlo / Ctrl+klik otvorí detail v novej karte -->
             <a v-for="s in filteredStanzas" :key="s.name" :href="'/stanza/' + encodeURIComponent(s.name)" @click.exact.prevent="selectStanza(s.name)"
                    :class="['list-group-item list-group-item-action border-0 rounded-3 mb-2 p-3 text-start', selectedStanza === s.name ? 'bg-primary text-white shadow' : '']">
@@ -57,7 +57,7 @@
                 <span v-else-if="backupStatus[s.name] && backupStatus[s.name].verify_running"
                       class="badge rounded-pill bg-info text-dark pulse">VERIFY</span>
                 <span v-else-if="metrics.stanzas && metrics.stanzas[s.name] && metrics.stanzas[s.name].maintenance"
-                      class="badge rounded-pill bg-secondary" :title="maintTitle(metrics.stanzas[s.name].maintenance)">🛠 ÚDRŽBA</span>
+                      class="badge rounded-pill bg-secondary" :title="maintTitle(metrics.stanzas[s.name].maintenance)">{% trans %}🛠 ÚDRŽBA{% endtrans %}</span>
                 <span v-else-if="metrics.stanzas && metrics.stanzas[s.name]"
                       :class="['badge rounded-pill', stateBg(metrics.stanzas[s.name])]"
                       :title="staleTitle(metrics.stanzas[s.name])">
@@ -67,14 +67,14 @@
                       class="rounded-circle d-inline-block ms-1"
                       :class="verifyDotClass(metrics.stanzas[s.name].last_verify_ts, metrics.stanzas[s.name].last_verify_ok)"
                       style="width:8px; height:8px;"
-                      :title="'Posledný verify: ' + verifyAge(metrics.stanzas[s.name].last_verify_ts)"></span>
+                      :title="$t('Posledný verify: ') + verifyAge(metrics.stanzas[s.name].last_verify_ts)"></span>
                 </span>
                 </span>
             </a>
         </div>
 
         <div class="mt-4 p-3 bg-light rounded-4 border text-dark" v-if="storage">
-            <label class="small fw-bold text-muted mb-2 text-uppercase d-block" style="font-size: 0.7rem;">Využitie disku (Repo)</label>
+            <label class="small fw-bold text-muted mb-2 text-uppercase d-block" style="font-size: 0.7rem;">{% trans %}Využitie disku (Repo){% endtrans %}</label>
             <div class="progress mb-2" style="height: 10px; border-radius: 5px;">
                 <div class="progress-bar" :style="{width: storage.percent + '%'}" :class="storage.percent > 90 ? 'bg-danger' : storage.percent > 75 ? 'bg-warning' : 'bg-success'"></div>
             </div>
@@ -83,8 +83,8 @@
                 <span>[[ storage.percent ]]%</span>
             </div>
             <div v-if="storage.days_until_full != null" class="small text-muted mt-1"
-                 title="Odhad z trendu obsadeného miesta za 14 dní — detail v prehľade (Kapacita repozitára)">
-                Odhad zaplnenia: <span :class="storage.days_until_full < 14 ? 'text-danger fw-bold' : 'fw-bold'">~[[ storage.days_until_full ]] dní</span>
+                 title="{{ _('Odhad z trendu obsadeného miesta za 14 dní — detail v prehľade (Kapacita repozitára)') }}">
+                {% trans %}Odhad zaplnenia:{% endtrans %} <span :class="storage.days_until_full < 14 ? 'text-danger fw-bold' : 'fw-bold'">{% trans %}~[[ storage.days_until_full ]] dní{% endtrans %}</span>
             </div>
         </div>
 
@@ -103,8 +103,8 @@
     <div class="col-md-9 p-3 p-md-5 bg-light-subtle text-dark text-start">
 
         <div v-if="selectedStanza && currentStanza">
-            <nav class="small mb-2" aria-label="Navigácia">
-                <a href="/" @click.prevent="showOverview()" class="text-muted">📊 Prehľad</a>
+            <nav class="small mb-2" aria-label="{{ _('Navigácia') }}">
+                <a href="/" @click.prevent="showOverview()" class="text-muted">{% trans %}📊 Prehľad{% endtrans %}</a>
                 <span class="text-muted mx-1">›</span><span class="text-secondary">[[ selectedStanza ]]</span>
             </nav>
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-2">
@@ -113,11 +113,11 @@
                     <button type="button" @click="runCheck(selectedStanza)" class="btn btn-outline-secondary fw-bold shadow-sm">🔍 Check</button>
                     <button type="button" @click="runVerify(selectedStanza)" class="btn btn-outline-secondary fw-bold shadow-sm">🔬 Verify</button>
                     <button type="button" @click="openMaintenance" class="btn btn-outline-secondary fw-bold shadow-sm"
-                            title="Plánované zálohy a verify sa nespúšťajú, alarmy stanzy mlčia">🛠 Údržba</button>
+                            title="{{ _('Plánované zálohy a verify sa nespúšťajú, alarmy stanzy mlčia') }}">{% trans %}🛠 Údržba{% endtrans %}</button>
                     <button type="button" @click="exportCsv(selectedStanza)" class="btn btn-outline-secondary fw-bold shadow-sm">📥 CSV</button>
                     <div class="dropdown">
                         <button type="button" class="btn btn-primary dropdown-toggle fw-bold shadow-sm text-uppercase" data-bs-toggle="dropdown"
-                                :disabled="isBackupRunning">⚡ Záloha</button>
+                                :disabled="isBackupRunning">{% trans %}⚡ Záloha{% endtrans %}</button>
                         <ul class="dropdown-menu shadow border-0 text-start">
                             <li><a class="dropdown-item py-2" href="#" @click.prevent="runBackup(selectedStanza, 'incr')">Incremental</a></li>
                             <li><a class="dropdown-item py-2" href="#" @click.prevent="runBackup(selectedStanza, 'diff')">Differential</a></li>
@@ -133,17 +133,17 @@
                 <span v-if="stanzaEnvs[selectedStanza]" class="badge" :class="stanzaEnvs[selectedStanza] === 'prod' ? 'bg-danger' : 'bg-secondary'">[[ stanzaEnvs[selectedStanza].toUpperCase() ]]</span>
                 <span v-if="stanzaIps[selectedStanza]" class="font-monospace text-muted">[[ stanzaIps[selectedStanza] ]]</span>
                 <span class="text-muted">·</span>
-                <span :title="formatTime(currentMetrics.last_success_timestamp)">posledná úspešná <strong>[[ timeAgo(currentMetrics.last_success_timestamp) ]]</strong>
+                <span :title="formatTime(currentMetrics.last_success_timestamp)">{% trans %}posledná úspešná <strong>[[ timeAgo(currentMetrics.last_success_timestamp) ]]</strong>{% endtrans %}
                     <span class="text-muted">([[ (currentMetrics.type || '—').toUpperCase() ]])</span></span>
                 <span class="text-muted">·</span>
-                <span>ďalšia <strong>[[ currentMetrics.next_type ? currentMetrics.next_type.toUpperCase() + ' ' : '' ]][[ currentMetrics.next_run || '—' ]]</strong></span>
+                <span>{% trans %}ďalšia <strong>[[ currentMetrics.next_type ? currentMetrics.next_type.toUpperCase() + ' ' : '' ]][[ currentMetrics.next_run || '—' ]]</strong>{% endtrans %}</span>
                 <span class="text-muted">·</span>
-                <span :title="'Posledný verify: ' + verifyAge(currentMetrics.last_verify_ts)">
-                    <span class="rounded-circle d-inline-block me-1" :class="verifyDotClass(currentMetrics.last_verify_ts, currentMetrics.last_verify_ok)" style="width:8px;height:8px;"></span>verify [[ currentMetrics.last_verify_ts ? timeAgo(currentMetrics.last_verify_ts) : 'nikdy' ]]</span>
+                <span :title="$t('Posledný verify: ') + verifyAge(currentMetrics.last_verify_ts)">
+                    <span class="rounded-circle d-inline-block me-1" :class="verifyDotClass(currentMetrics.last_verify_ts, currentMetrics.last_verify_ok)" style="width:8px;height:8px;"></span>verify [[ currentMetrics.last_verify_ts ? timeAgo(currentMetrics.last_verify_ts) : $t('nikdy') ]]</span>
                 <template v-if="currentCapacity">
                     <span class="text-muted">·</span>
-                    <span title="Súčet záloh stanzy v repozitári (bez WAL archívu)">v repozitári <strong>[[ formatSize(currentCapacity.size) ]]</strong>
-                        <span v-if="currentCapacity.growth_7d != null" class="text-muted">([[ growthText(currentCapacity.growth_7d) ]] / 7 dní)</span></span>
+                    <span title="{{ _('Súčet záloh stanzy v repozitári (bez WAL archívu)') }}">{% trans %}v repozitári <strong>[[ formatSize(currentCapacity.size) ]]</strong>{% endtrans %}
+                        <span v-if="currentCapacity.growth_7d != null" class="text-muted">{% trans %}([[ growthText(currentCapacity.growth_7d) ]] / 7 dní){% endtrans %}</span></span>
                 </template>
             </div>
 
@@ -152,22 +152,22 @@
 
             <!-- Nezvyčajná najnovšia záloha (veľkosť / trvanie mimo bežných hodnôt) -->
             <div v-if="currentMetrics && currentMetrics.anomaly" class="alert alert-warning py-2 small mb-4">
-                ⚠ <strong>Nezvyčajná posledná záloha</strong> ([[ currentMetrics.anomaly.type.toUpperCase() ]] [[ currentMetrics.anomaly.label ]]):
-                [[ currentMetrics.anomaly.reasons.join('; ') ]]
-                <span class="d-block text-muted">Záloha sa podarila — porovnanie s mediánom posledných 10 záloh toho istého typu.</span>
+                {% trans %}⚠ <strong>Nezvyčajná posledná záloha</strong> ([[ currentMetrics.anomaly.type.toUpperCase() ]] [[ currentMetrics.anomaly.label ]]):
+                [[ currentMetrics.anomaly.reasons.join('; ') ]]{% endtrans %}
+                <span class="d-block text-muted">{% trans %}Záloha sa podarila — porovnanie s mediánom posledných 10 záloh toho istého typu.{% endtrans %}</span>
             </div>
 
             <!-- Režim údržby -->
             <div v-if="currentMaintenance" class="alert maint-banner d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
-                <span>🛠 <strong>Stanza je v údržbe</strong> do [[ formatTime(currentMaintenance.until) ]]
-                    <span class="text-muted">(ešte [[ pbr.duration(currentMaintenance.until - Date.now() / 1000) ]])</span>
+                <span>{% trans %}🛠 <strong>Stanza je v údržbe</strong> do [[ formatTime(currentMaintenance.until) ]]{% endtrans %}
+                    <span class="text-muted">{% trans %}(ešte [[ pbr.duration(currentMaintenance.until - Date.now() / 1000) ]]){% endtrans %}</span>
                     <span v-if="currentMaintenance.reason"> — [[ currentMaintenance.reason ]]</span>
                     <span v-if="currentMaintenance.by" class="text-muted"> · [[ currentMaintenance.by ]]</span>
-                    <span class="d-block small text-muted">Plánované zálohy a verify sa nespúšťajú, Zabbix triggery stanzy mlčia. Manuálna záloha funguje.</span>
+                    <span class="d-block small text-muted">{% trans %}Plánované zálohy a verify sa nespúšťajú, Zabbix triggery stanzy mlčia. Manuálna záloha funguje.{% endtrans %}</span>
                 </span>
                 <span class="d-flex gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" @click="openMaintenance">Predĺžiť</button>
-                    <button type="button" class="btn btn-sm btn-outline-primary" @click="stopMaintenance">Ukončiť údržbu</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @click="openMaintenance">{% trans %}Predĺžiť{% endtrans %}</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" @click="stopMaintenance">{% trans %}Ukončiť údržbu{% endtrans %}</button>
                 </span>
             </div>
 
@@ -179,11 +179,11 @@
                  class="alert alert-danger d-flex align-items-start gap-2 shadow-sm mb-4 text-start">
                 <span class="fs-5">✖</span>
                 <span>
-                    Najnovšia záloha[[ currentMetrics.last_backup_type ? ' (' + currentMetrics.last_backup_type.toUpperCase() + ')' : '' ]] <strong>dobehla s chybami</strong> —
+                    {% trans %}Najnovšia záloha[[ currentMetrics.last_backup_type ? ' (' + currentMetrics.last_backup_type.toUpperCase() + ')' : '' ]] <strong>dobehla s chybami</strong> —
                     pgBackRest v nej našiel chyby, typicky neplatné checksumy stránok (poškodené dáta v databáze, nie problém zálohovania).
-                    Dashboard ju nepočíta ako úspešnú ani do okna obnovy; údaje vyššie patria poslednej zálohe bez chýb.
-                    <span v-if="currentMetrics.last_backup_label" class="d-block small mt-1">Zoznam poškodených súborov:
-                        <code>[[ 'pgbackrest --stanza=' + selectedStanza + ' --set=' + currentMetrics.last_backup_label + ' info' ]]</code></span>
+                    Dashboard ju nepočíta ako úspešnú ani do okna obnovy; údaje vyššie patria poslednej zálohe bez chýb.{% endtrans %}
+                    <span v-if="currentMetrics.last_backup_label" class="d-block small mt-1">{% trans %}Zoznam poškodených súborov:
+                        <code>[[ 'pgbackrest --stanza=' + selectedStanza + ' --set=' + currentMetrics.last_backup_label + ' info' ]]</code>{% endtrans %}</span>
                 </span>
             </div>
 
@@ -192,7 +192,7 @@
                  class="card border-0 shadow-sm rounded-4 mb-4 bg-dark text-white border-start border-warning border-4 text-start">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-center mb-2 text-warning">
-                        <h6 class="m-0 fw-bold text-uppercase small"><span class="spinner-border spinner-border-sm me-2"></span> Prebieha zálohovanie...</h6>
+                        <h6 class="m-0 fw-bold text-uppercase small"><span class="spinner-border spinner-border-sm me-2"></span> {% trans %}Prebieha zálohovanie...{% endtrans %}</h6>
                         <span class="fw-bold fs-5">[[ backupProgress > 0 ? backupProgress + '%' : '...' ]]</span>
                     </div>
                     <div class="progress bg-secondary" style="height: 12px; border-radius: 6px;">
@@ -202,7 +202,7 @@
                         <span v-if="backupLastLine" class="text-muted font-monospace text-truncate" style="max-width:70%">[[ backupLastLine ]]</span>
                         <span v-else></span>
                         <span class="d-flex gap-3 text-nowrap">
-                            <span v-if="backupDone" class="text-muted" title="Spracovaný objem (súčet veľkostí súborov, vrátane nezmenených pri --delta)">📦 [[ backupDone ]]</span>
+                            <span v-if="backupDone" class="text-muted" title="{{ _('Spracovaný objem (súčet veľkostí súborov, vrátane nezmenených pri --delta)') }}">📦 [[ backupDone ]]</span>
                             <span v-if="backupSpeed" class="text-warning">⚡ [[ backupSpeed ]]</span>
                             <span v-if="backupEta" class="text-info">ETA [[ backupEta ]]</span>
                         </span>
@@ -215,10 +215,10 @@
                  class="card border-0 shadow-sm rounded-4 mb-4 bg-dark text-white border-start border-info border-4 text-start">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-center text-info">
-                        <h6 class="m-0 fw-bold text-uppercase small"><span class="spinner-border spinner-border-sm me-2"></span> Prebieha verify...</h6>
-                        <span v-if="verifyRunningAge" class="small text-muted">beží [[ verifyRunningAge ]]</span>
+                        <h6 class="m-0 fw-bold text-uppercase small"><span class="spinner-border spinner-border-sm me-2"></span> {% trans %}Prebieha verify...{% endtrans %}</h6>
+                        <span v-if="verifyRunningAge" class="small text-muted">{% trans %}beží [[ verifyRunningAge ]]{% endtrans %}</span>
                     </div>
-                    <p class="small text-muted mb-0 mt-2">Kontrola integrity repozitára (<code>pgbackrest verify</code>). Môže trvať niekoľko minút v závislosti od veľkosti repozitára.</p>
+                    <p class="small text-muted mb-0 mt-2">{% trans %}Kontrola integrity repozitára (<code>pgbackrest verify</code>). Môže trvať niekoľko minút v závislosti od veľkosti repozitára.{% endtrans %}</p>
                 </div>
             </div>
 
@@ -227,7 +227,7 @@
                  style="background:#1a0a0a;">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-center mb-1 text-danger">
-                        <h6 class="m-0 fw-bold text-uppercase small">⚠ Záloha nereaguje (stalled)</h6>
+                        <h6 class="m-0 fw-bold text-uppercase small">{% trans %}⚠ Záloha nereaguje (stalled){% endtrans %}</h6>
                         <span class="fw-bold">[[ backupProgress ]]%</span>
                     </div>
                     <div class="progress bg-secondary" style="height: 6px; border-radius: 6px;">
@@ -240,9 +240,9 @@
             <!-- Posledný beh zálohy v logu skončil chybou (aborted) — pgBackRest
                  neúspešné behy do info nezapisuje, vidno ich len v logu. -->
             <div v-if="backupFailed" class="alert alert-danger shadow-sm mb-4 text-start">
-                <div class="fw-bold mb-1">✖ Posledný beh zálohy skončil chybou[[ backupFailed.percent != null ? ' (pri ' + backupFailed.percent + ' %)' : '' ]][[ backupFailed.failed_at ? ' · ' + backupFailed.failed_at : '' ]]</div>
+                <div class="fw-bold mb-1">{% trans %}✖ Posledný beh zálohy skončil chybou[[ backupFailed.percent != null ? $t(' (pri ') + backupFailed.percent + ' %)' : '' ]][[ backupFailed.failed_at ? ' · ' + backupFailed.failed_at : '' ]]{% endtrans %}</div>
                 <div class="small font-monospace text-break">[[ backupFailed.error ]]</div>
-                <div class="small mt-1">Celý priebeh je v logu nižšie (filter <code>error</code>). Údaje o zálohách patria poslednej <strong>úspešnej</strong> zálohe.</div>
+                <div class="small mt-1">{% trans %}Celý priebeh je v logu nižšie (filter <code>error</code>). Údaje o zálohách patria poslednej <strong>úspešnej</strong> zálohe.{% endtrans %}</div>
             </div>
 
             <!-- Info karty: retention + WAL + repos -->
@@ -251,7 +251,7 @@
                 <div class="col-md-4" v-if="currentMetrics.retention">
                     <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
                         <div class="card-body p-3">
-                            <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">Retention / Zálohy</label>
+                            <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">{% trans %}Retention / Zálohy{% endtrans %}</label>
                             <div class="d-flex justify-content-around text-center">
                                 <div>
                                     <div class="fw-bold fs-5 text-success">[[ currentMetrics.retention.counts.full ]]</div>
@@ -278,7 +278,7 @@
                 <div class="col-md-4" v-if="currentMetrics.wal">
                     <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
                         <div class="card-body p-3">
-                            <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">WAL Archív</label>
+                            <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">{% trans %}WAL Archív{% endtrans %}</label>
                             <div class="d-flex align-items-center gap-2 mb-2">
                                 <span :class="['badge rounded-pill', currentMetrics.wal.status === 'ok' ? 'bg-success' : 'bg-warning text-dark']">
                                     [[ currentMetrics.wal.status.toUpperCase() ]]
@@ -288,7 +288,7 @@
                                 <div v-if="currentMetrics.wal.min"><span class="text-muted">min:</span> [[ currentMetrics.wal.min ]]</div>
                                 <div v-if="currentMetrics.wal.max"><span class="text-muted">max:</span> [[ currentMetrics.wal.max ]]</div>
                             </div>
-                            <div v-else class="small text-muted">Bez detailov</div>
+                            <div v-else class="small text-muted">{% trans %}Bez detailov{% endtrans %}</div>
                         </div>
                     </div>
                 </div>
@@ -297,7 +297,7 @@
                 <div class="col-md-4" v-if="currentMetrics.repos && currentMetrics.repos.length">
                     <div class="card border-0 shadow-sm rounded-4 bg-white h-100">
                         <div class="card-body p-3">
-                            <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">Repozitáre</label>
+                            <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">{% trans %}Repozitáre{% endtrans %}</label>
                             <div v-for="repo in currentMetrics.repos" :key="repo.key" class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="small text-muted">repo[[ repo.key ]]</span>
                                 <div class="d-flex gap-1 align-items-center">
@@ -313,7 +313,7 @@
             <!-- WAL archív vizualizácia -->
             <div class="card border-0 shadow-sm rounded-4 bg-white mb-4" v-if="currentMetrics && currentMetrics.wal">
                 <div class="card-body p-3">
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">WAL Archív — rozsah segmentov</label>
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">{% trans %}WAL Archív — rozsah segmentov{% endtrans %}</label>
                     <div class="d-flex align-items-center flex-wrap gap-3">
                         <div class="text-center">
                             <div class="small text-muted fs-sm">MIN</div>
@@ -342,70 +342,70 @@
 
             <!-- Retencia a posledný expire -->
             <div v-if="retention" class="card border-0 shadow-sm rounded-4 bg-white mb-4 p-3">
-                <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">Retencia &amp; expire</label>
+                <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">{% trans %}Retencia &amp; expire{% endtrans %}</label>
                 <div class="row g-3 small">
                     <div class="col-md-4">
-                        <div class="text-muted mb-1">Nastavenie (repo1)</div>
+                        <div class="text-muted mb-1">{% trans %}Nastavenie (repo1){% endtrans %}</div>
                         <div v-if="retention.settings['retention-full']">
                             FULL: <strong>[[ retention.settings['retention-full'] ]]</strong>
-                            <span class="text-muted">([[ retention.settings['retention-full-type'] === 'time' ? 'dní' : 'záloh' ]])</span>
+                            <span class="text-muted">([[ retention.settings['retention-full-type'] === 'time' ? $t('dní') : $t('záloh') ]])</span>
                         </div>
-                        <div v-else class="text-warning">retention-full nie je nastavené — pgbackrest nič neexpiruje</div>
+                        <div v-else class="text-warning">{% trans %}retention-full nie je nastavené — pgbackrest nič neexpiruje{% endtrans %}</div>
                         <div v-if="retention.settings['retention-diff']">DIFF: <strong>[[ retention.settings['retention-diff'] ]]</strong></div>
-                        <div class="text-muted">WAL: [[ retention.settings['retention-archive'] ? retention.settings['retention-archive'] + ' × ' : '' ]][[ retention.settings['retention-archive-type'] ]] (drží sa pre ponechané zálohy)</div>
+                        <div class="text-muted">{% trans %}WAL: [[ retention.settings['retention-archive'] ? retention.settings['retention-archive'] + ' × ' : '' ]][[ retention.settings['retention-archive-type'] ]] (drží sa pre ponechané zálohy){% endtrans %}</div>
                     </div>
                     <div class="col-md-4">
-                        <div class="text-muted mb-1">Čo repo drží</div>
+                        <div class="text-muted mb-1">{% trans %}Čo repo drží{% endtrans %}</div>
                         <div>[[ retention.counts.full ]] full · [[ retention.counts.diff ]] diff · [[ retention.counts.incr ]] incr</div>
                         <div v-if="retention.oldest_backup" :title="retention.oldest_backup.label">
-                            Najskorší bod obnovy: <strong>[[ formatTime(retention.oldest_backup.stop) ]]</strong>
+                            {% trans %}Najskorší bod obnovy: <strong>[[ formatTime(retention.oldest_backup.stop) ]]</strong>{% endtrans %}
                             <span class="text-muted">([[ timeAgo(retention.oldest_backup.stop) ]])</span>
                         </div>
-                        <div v-if="retention.wal_min" class="font-monospace text-muted fs-md">WAL od [[ retention.wal_min ]]</div>
+                        <div v-if="retention.wal_min" class="font-monospace text-muted fs-md">{% trans %}WAL od [[ retention.wal_min ]]{% endtrans %}</div>
                     </div>
                     <div class="col-md-4">
-                        <div class="text-muted mb-1">Posledný expire</div>
+                        <div class="text-muted mb-1">{% trans %}Posledný expire{% endtrans %}</div>
                         <template v-if="retention.last_expire">
                             <div>
                                 [[ (retention.last_expire.started || '').slice(0, 16) ]]
                                 <span :class="['badge ms-1', retention.last_expire.result === 'ok' ? 'bg-success' : (retention.last_expire.result === 'error' ? 'bg-danger' : 'bg-warning')]">[[ retention.last_expire.result ]]</span>
                             </div>
-                            <div v-if="expiredCount">odstránené zálohy: <strong>[[ expiredCount ]]</strong>
-                                <span class="text-muted" :title="retention.last_expire.expired.map(e => e.labels.join(', ')).join('; ')">(detail v tooltipe)</span>
+                            <div v-if="expiredCount">{% trans %}odstránené zálohy: <strong>[[ expiredCount ]]</strong>{% endtrans %}
+                                <span class="text-muted" :title="retention.last_expire.expired.map(e => e.labels.join(', ')).join('; ')">{% trans %}(detail v tooltipe){% endtrans %}</span>
                             </div>
-                            <div v-else class="text-muted">žiadna záloha nebola po retencii</div>
+                            <div v-else class="text-muted">{% trans %}žiadna záloha nebola po retencii{% endtrans %}</div>
                             <div v-for="a in retention.last_expire.archive_removed" :key="a.archive_id + a.start" class="font-monospace text-muted fs-md">
                                 WAL [[ a.archive_id ]]: [[ a.start ]] … [[ a.stop ]]
                             </div>
                             <div v-if="retention.last_expire.error" class="text-danger text-truncate" :title="retention.last_expire.error">[[ retention.last_expire.error ]]</div>
                         </template>
-                        <div v-else class="text-muted">v logu nenájdený (beží automaticky po úspešnej zálohe)</div>
+                        <div v-else class="text-muted">{% trans %}v logu nenájdený (beží automaticky po úspešnej zálohe){% endtrans %}</div>
                     </div>
                 </div>
                 <!-- Náhľad expire: pgbackrest expire --dry-run, nič nemaže -->
                 <div class="border-top mt-3 pt-3 small">
                     <div class="d-flex flex-wrap align-items-center gap-2">
-                        <span class="text-muted">Náhľad expire — čo by sa zmazalo pri retencii</span>
+                        <span class="text-muted">{% trans %}Náhľad expire — čo by sa zmazalo pri retencii{% endtrans %}</span>
                         <input type="number" min="1" max="50" v-model.number="expireRetention" class="form-control form-control-sm" style="width:5.5rem;"
-                               :placeholder="'FULL ' + (retention.settings['retention-full'] || '?')" title="iná hodnota retention-full (prázdne = aktuálne nastavenie)" aria-label="retention-full pre náhľad expire">
+                               :placeholder="'FULL ' + (retention.settings['retention-full'] || '?')" title="{{ _('iná hodnota retention-full (prázdne = aktuálne nastavenie)') }}" aria-label="{{ _('retention-full pre náhľad expire') }}">
                         <button class="btn btn-sm btn-outline-secondary" :disabled="expireLoading" @click="loadExpirePreview">
-                            [[ expireLoading ? 'Počítam…' : 'Zobraziť' ]]</button>
-                        <span class="text-muted fs-xxs">nič nemaže (--dry-run)</span>
+                            [[ expireLoading ? $t('Počítam…') : $t('Zobraziť') ]]</button>
+                        <span class="text-muted fs-xxs">{% trans %}nič nemaže (--dry-run){% endtrans %}</span>
                     </div>
                     <div v-if="expirePreview" class="mt-2">
                         <div v-if="expirePreview.error" class="text-danger">[[ expirePreview.error ]]</div>
                         <template v-else>
-                            <div class="fw-bold mb-1">Pri retention-full = [[ expirePreview.retention_full || retention.settings['retention-full'] ]]:</div>
-                            <div v-if="!expirePreview.expired.length && !expirePreview.archive.length" class="text-success">nič by sa nezmazalo</div>
+                            <div class="fw-bold mb-1">{% trans %}Pri retention-full = [[ expirePreview.retention_full || retention.settings['retention-full'] ]]:{% endtrans %}</div>
+                            <div v-if="!expirePreview.expired.length && !expirePreview.archive.length" class="text-success">{% trans %}nič by sa nezmazalo{% endtrans %}</div>
                             <template v-if="expireSummary">
-                                <div>Zmazalo by sa <strong>[[ expireSummary.total ]] [[ expireSummary.total === 1 ? 'záloha' : (expireSummary.total < 5 ? 'zálohy' : 'záloh') ]]</strong>
-                                    ([[ expireSummary.counts ]]) z obdobia [[ expireSummary.from ]] – [[ expireSummary.to ]]<span v-if="expirePreview.archive.length"> a WAL k nim</span>.</div>
-                                <div v-if="expireSummary.newOldest">Najskorší bod obnovy by sa posunul
+                                <div>Zmazalo by sa <strong>[[ expireSummary.total ]] [[ expireSummary.total === 1 ? $t('záloha') : (expireSummary.total < 5 ? $t('zálohy') : $t('záloh')) ]]</strong>
+                                    ([[ expireSummary.counts ]]) z obdobia [[ expireSummary.from ]] – [[ expireSummary.to ]]<span v-if="expirePreview.archive.length"> {% trans %}a WAL k nim{% endtrans %}</span>.</div>
+                                <div v-if="expireSummary.newOldest">{% trans %}Najskorší bod obnovy by sa posunul{% endtrans %}
                                     <span v-if="retention.oldest_backup">z <strong>[[ formatTime(retention.oldest_backup.stop) ]]</strong></span>
-                                    na <strong>[[ formatTime(expireSummary.newOldest) ]]</strong>
-                                    <span v-if="retention.oldest_backup" class="text-muted">&nbsp;(o [[ pbr.duration(expireSummary.newOldest - retention.oldest_backup.stop) ]] neskôr)</span>.</div>
-                                <div v-else class="text-danger fw-bold">Nezostala by žiadna záloha.</div>
-                                <details class="mt-1"><summary class="text-muted">zoznam záloh a WAL</summary>
+                                    {% trans %}na <strong>[[ formatTime(expireSummary.newOldest) ]]</strong>{% endtrans %}
+                                    <span v-if="retention.oldest_backup" class="text-muted">{% trans %}&nbsp;(o [[ pbr.duration(expireSummary.newOldest - retention.oldest_backup.stop) ]] neskôr){% endtrans %}</span>.</div>
+                                <div v-else class="text-danger fw-bold">{% trans %}Nezostala by žiadna záloha.{% endtrans %}</div>
+                                <details class="mt-1"><summary class="text-muted">{% trans %}zoznam záloh a WAL{% endtrans %}</summary>
                                     <div class="font-monospace text-muted fs-md" style="max-height:12rem;overflow:auto;">
                                         <template v-for="e in expirePreview.expired" :key="e.type + e.labels[0]"><div v-for="l in e.labels" :key="l">[[ l ]]</div></template>
                                         <div v-for="a in expirePreview.archive" :key="a.archive_id + a.start">WAL [[ a.archive_id ]]: [[ a.start ]] … [[ a.stop ]]</div>
@@ -420,172 +420,172 @@
             <!-- Okno obnovy (PITR) -->
             <div class="card border-0 shadow-sm rounded-4 bg-white mb-4 p-3">
                 <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                    <label class="small fw-bold text-muted text-uppercase mb-0 fs-sm">Okno obnovy (PITR)</label>
+                    <label class="small fw-bold text-muted text-uppercase mb-0 fs-sm">{% trans %}Okno obnovy (PITR){% endtrans %}</label>
                     <span v-if="recovery && recovery.available" class="small text-muted">
-                        WAL [[ recovery.archive_id ]] · [[ recovery.segments ]] segmentov · overené [[ timeAgo(recovery.checked_at) ]]</span>
+                        {% trans %}WAL [[ recovery.archive_id ]] · [[ recovery.segments ]] segmentov · overené [[ timeAgo(recovery.checked_at) ]]{% endtrans %}</span>
                 </div>
-                <div v-if="!recovery" class="small text-muted">načítavam…</div>
-                <div v-else-if="!recovery.available" class="small text-warning">Okno obnovy sa nedá zistiť: [[ recovery.reason ]]</div>
+                <div v-if="!recovery" class="small text-muted">{% trans %}načítavam…{% endtrans %}</div>
+                <div v-else-if="!recovery.available" class="small text-warning">{% trans %}Okno obnovy sa nedá zistiť: [[ recovery.reason ]]{% endtrans %}</div>
                 <template v-else>
                     <div class="mb-2">
                         <template v-if="recovery.pitr_from_ts">
-                            Obnova na <strong>ľubovoľný okamih</strong> od <strong>[[ formatTime(recovery.pitr_from_ts) ]]</strong>
-                            do <strong>[[ formatTime(recovery.pitr_to_ts) ]]</strong>
+                            {% trans %}Obnova na <strong>ľubovoľný okamih</strong> od <strong>[[ formatTime(recovery.pitr_from_ts) ]]</strong>
+                            do <strong>[[ formatTime(recovery.pitr_to_ts) ]]</strong>{% endtrans %}
                             <span class="text-muted">([[ pbr.duration(recovery.pitr_to_ts - recovery.pitr_from_ts) ]])</span>
                         </template>
-                        <span v-else class="text-danger">Žiadna záloha nemá súvislý WAL až po posledný segment — PITR do súčasnosti nie je možný.</span>
+                        <span v-else class="text-danger">{% trans %}Žiadna záloha nemá súvislý WAL až po posledný segment — PITR do súčasnosti nie je možný.{% endtrans %}</span>
                         <span class="d-block small" :class="recovery.wal_age_s > 3600 ? 'text-warning' : 'text-muted'">
-                            posledný archivovaný WAL [[ timeAgo(recovery.last_wal_ts) ]] — novšie zmeny by sa pri obnove stratili</span>
+                            {% trans %}posledný archivovaný WAL [[ timeAgo(recovery.last_wal_ts) ]] — novšie zmeny by sa pri obnove stratili{% endtrans %}</span>
                         <span v-if="recovery.rto" class="d-block small mt-1"
-                              title="Odhad z rýchlosti posledných full záloh a objemu WAL za poslednou zálohou — skutočnú dobu ukáže až skúšobná obnova.">
-                            Obnova na teraz by trvala približne <strong>[[ pbr.duration(recovery.rto.total_s) ]]</strong>
-                            <span class="text-muted">— kopírovanie [[ formatSize(recovery.rto.copy_bytes) ]] pri [[ formatSize(recovery.rto.copy_bps) ]]/s
-                                (rýchlosť full záloh) + prehranie [[ formatSize(recovery.rto.wal_bytes) ]] WAL; len odhad</span>
+                              title="{{ _('Odhad z rýchlosti posledných full záloh a objemu WAL za poslednou zálohou — skutočnú dobu ukáže až skúšobná obnova.') }}">
+                            {% trans %}Obnova na teraz by trvala približne <strong>[[ pbr.duration(recovery.rto.total_s) ]]</strong>{% endtrans %}
+                            <span class="text-muted">{% trans %}— kopírovanie [[ formatSize(recovery.rto.copy_bytes) ]] pri [[ formatSize(recovery.rto.copy_bps) ]]/s
+                                (rýchlosť full záloh) + prehranie [[ formatSize(recovery.rto.wal_bytes) ]] WAL; len odhad{% endtrans %}</span>
                         </span>
                     </div>
-                    <div v-if="recoveryBar" class="pitr-bar" style="cursor: crosshair;" @click="onPitrBarClick($event)" title="Kliknutím vyberiete cieľový čas obnovy">
+                    <div v-if="recoveryBar" class="pitr-bar" style="cursor: crosshair;" @click="onPitrBarClick($event)" title="{{ _('Kliknutím vyberiete cieľový čas obnovy') }}">
                         <div v-for="(s, i) in recoveryBar.runs" :key="'r' + i" class="pitr-run" :style="{ left: s.left + '%', width: s.width + '%' }"
-                             :title="`WAL súvislý: ${formatTime(s.x.from_ts)} – ${formatTime(s.x.to_ts)} (${s.x.count} segmentov, timeline ${s.x.timeline})`"></div>
+                             :title="$t('WAL súvislý: {from} – {to} (segmentov: {n}, timeline {timeline})', { from: formatTime(s.x.from_ts), to: formatTime(s.x.to_ts), n: s.x.count, timeline: s.x.timeline })"></div>
                         <div v-if="recoveryBar.pitrLeft != null" class="pitr-window" :style="{ left: recoveryBar.pitrLeft + '%', width: recoveryBar.pitrWidth + '%' }"></div>
                         <div v-for="(g, i) in recoveryBar.gaps" :key="'g' + i" class="pitr-gap" :style="{ left: g.left + '%', width: g.width + '%' }"
-                             :title="`Diera vo WAL: chýba ${g.g.missing} segmentov medzi ${g.g.after} a ${g.g.before}`"></div>
+                             :title="$t('Diera vo WAL: chýba {missing} segmentov medzi {after} a {before}', g.g)"></div>
                         <div v-for="(b, i) in recoveryBar.backups" :key="'b' + i" :class="['pitr-backup', 'pitr-' + b.b.type, b.b.pitr ? '' : 'pitr-nowal']"
                              :style="{ left: b.left + '%' }"
-                             :title="`${b.b.type.toUpperCase()} ${b.b.label} · ${formatTime(b.b.stop)}` + (b.b.pitr ? ' · PITR odtiaľto do súčasnosti' : ' · len obnova na stav zálohy (WAL nie je súvislý)')"></div>
+                             :title="`${b.b.type.toUpperCase()} ${b.b.label} · ${formatTime(b.b.stop)}` + (b.b.pitr ? $t(' · PITR odtiaľto do súčasnosti') : $t(' · len obnova na stav zálohy (WAL nie je súvislý)'))"></div>
                         <div v-if="pitrMarkerLeft != null" class="pitr-target-marker" :style="{ left: pitrMarkerLeft + '%' }"
-                             :title="'Zvolený cieľový čas obnovy: ' + pitrTarget"></div>
+                             :title="$t('Zvolený cieľový čas obnovy: ') + pitrTarget"></div>
                     </div>
                     <div v-if="recoveryBar" class="d-flex justify-content-between small text-muted mt-1 fs-md">
-                        <span>[[ formatTime(recoveryBar.t0) ]]</span><span>teraz</span>
+                        <span>[[ formatTime(recoveryBar.t0) ]]</span><span>{% trans %}teraz{% endtrans %}</span>
                     </div>
                     <div class="d-flex flex-wrap gap-3 mt-2 small text-muted pitr-legend">
-                        <span><i class="pitr-swatch pitr-window"></i> okno PITR</span>
-                        <span><i class="pitr-swatch pitr-run"></i> súvislý WAL</span>
-                        <span><i class="pitr-swatch pitr-gap"></i> diera vo WAL</span>
+                        <span><i class="pitr-swatch pitr-window"></i> {% trans %}okno PITR{% endtrans %}</span>
+                        <span><i class="pitr-swatch pitr-run"></i> {% trans %}súvislý WAL{% endtrans %}</span>
+                        <span><i class="pitr-swatch pitr-gap"></i> {% trans %}diera vo WAL{% endtrans %}</span>
                         <span><i class="pitr-swatch pitr-full"></i> FULL / <i class="pitr-swatch pitr-diff"></i> DIFF / <i class="pitr-swatch pitr-incr"></i> INCR</span>
-                        <span><i class="pitr-swatch pitr-target-swatch"></i> zvolený cieľ</span>
+                        <span><i class="pitr-swatch pitr-target-swatch"></i> {% trans %}zvolený cieľ{% endtrans %}</span>
                     </div>
                     <div v-if="recovery.gaps.length" class="alert alert-danger py-2 small mt-3 mb-0">
-                        ✖ <strong>[[ recovery.gaps.length ]]×</strong> diera vo WAL archíve — na čas v diere sa obnoviť nedá:
+                        {% trans %}✖ <strong>[[ recovery.gaps.length ]]×</strong> diera vo WAL archíve — na čas v diere sa obnoviť nedá:{% endtrans %}
                         <div v-for="g in recovery.gaps" :key="g.after" class="font-monospace fs-md">
-                            [[ formatTime(g.from_ts) ]] – [[ formatTime(g.to_ts) ]] · chýba [[ g.missing ]] segmentov ([[ g.after ]] → [[ g.before ]])</div>
+                            {% trans %}[[ formatTime(g.from_ts) ]] – [[ formatTime(g.to_ts) ]] · chýba [[ g.missing ]] segmentov ([[ g.after ]] → [[ g.before ]]){% endtrans %}</div>
                     </div>
 
                     <!-- Kalkulačka PITR & Generátor bezpečného príkazu -->
                     <div class="mt-3 pt-3 border-top">
                         <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                            <span class="fw-bold small text-uppercase text-muted">Kalkulačka obnovy (PITR na cieľový čas)</span>
-                            <span class="badge bg-light text-secondary border small fw-normal">Informatívny prepočet — dashboard obnovu z webu nikdy nespúšťa</span>
+                            <span class="fw-bold small text-uppercase text-muted">{% trans %}Kalkulačka obnovy (PITR na cieľový čas){% endtrans %}</span>
+                            <span class="badge bg-light text-secondary border small fw-normal">{% trans %}Informatívny prepočet — dashboard obnovu z webu nikdy nespúšťa{% endtrans %}</span>
                         </div>
 
                         <!-- Výber cieľového času -->
                         <div class="row g-2 align-items-center mb-2">
                             <div class="col-auto">
-                                <label class="small text-muted mb-0">Cieľový čas:</label>
+                                <label class="small text-muted mb-0">{% trans %}Cieľový čas:{% endtrans %}</label>
                             </div>
                             <div class="col-auto">
                                 <input type="datetime-local" step="1" v-model="pitrTarget" @change="evaluatePitr"
-                                       class="form-control form-control-sm font-monospace" style="width: 225px;" aria-label="Cieľový čas obnovy">
+                                       class="form-control form-control-sm font-monospace" style="width: 225px;" aria-label="{{ _('Cieľový čas obnovy') }}">
                             </div>
                             <div class="col-auto d-flex flex-wrap gap-1">
-                                <button type="button" @click="setPitrQuick('1h')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">pred 1 h</button>
-                                <button type="button" @click="setPitrQuick('4h')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">pred 4 h</button>
-                                <button type="button" @click="setPitrQuick('24h')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">pred 24 h</button>
-                                <button type="button" @click="setPitrQuick('earliest')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">najstarší bod</button>
-                                <button type="button" @click="setPitrQuick('latest')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">posledný WAL</button>
+                                <button type="button" @click="setPitrQuick('1h')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">{% trans %}pred 1 h{% endtrans %}</button>
+                                <button type="button" @click="setPitrQuick('4h')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">{% trans %}pred 4 h{% endtrans %}</button>
+                                <button type="button" @click="setPitrQuick('24h')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">{% trans %}pred 24 h{% endtrans %}</button>
+                                <button type="button" @click="setPitrQuick('earliest')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">{% trans %}najstarší bod{% endtrans %}</button>
+                                <button type="button" @click="setPitrQuick('latest')" class="btn btn-outline-secondary btn-sm py-0 px-2 fs-sm">{% trans %}posledný WAL{% endtrans %}</button>
                             </div>
                         </div>
 
                         <!-- Parametre príkazu -->
                         <div class="d-flex flex-wrap align-items-center gap-3 mb-2 small text-muted">
                             <div class="d-flex align-items-center gap-1">
-                                <span>Akcia po obnove (<code>--target-action</code>):</span>
+                                <span>{% trans %}Akcia po obnove (<code>--target-action</code>):{% endtrans %}</span>
                                 <select v-model="pitrAction" @change="evaluatePitr" class="form-select form-select-sm py-0 fs-sm" style="width: auto;" aria-label="Akcia po obnove (target-action)">
-                                    <option value="pause">pause (pozastaviť DB pred zápismi — odporúčané)</option>
-                                    <option value="promote">promote (okamžite spustiť DB ako primary)</option>
+                                    <option value="pause">{% trans %}pause (pozastaviť DB pred zápismi — odporúčané){% endtrans %}</option>
+                                    <option value="promote">{% trans %}promote (okamžite spustiť DB ako primary){% endtrans %}</option>
                                 </select>
                             </div>
                             <div class="form-check mb-0">
                                 <input class="form-check-input" type="checkbox" id="pitrDeltaCheck" v-model="pitrDelta" @change="evaluatePitr">
-                                <label class="form-check-label fs-sm" for="pitrDeltaCheck" title="Obnova len zmenených súborov (rýchlejšia)">
-                                    <code>--delta</code> (rýchla obnova len zmenených súborov)
+                                <label class="form-check-label fs-sm" for="pitrDeltaCheck" title="{{ _('Obnova len zmenených súborov (rýchlejšia)') }}">
+                                    {% trans %}<code>--delta</code> (rýchla obnova len zmenených súborov){% endtrans %}
                                 </label>
                             </div>
                         </div>
 
                         <!-- Výsledok prepočtu: Neplatný čas -->
                         <div v-if="pitrCalc && !pitrCalc.valid" class="alert alert-danger py-2 px-3 small mb-2">
-                            <strong>Obnova na tento čas nie je možná:</strong> [[ pitrCalc.reason ]]
+                            {% trans %}<strong>Obnova na tento čas nie je možná:</strong> [[ pitrCalc.reason ]]{% endtrans %}
                         </div>
 
                         <!-- Výsledok prepočtu: Platný čas -->
                         <div v-else-if="pitrCalc && pitrCalc.valid" class="bg-light p-3 rounded-3 border">
                             <div class="row g-2 mb-2 small">
                                 <div class="col-sm-4">
-                                    <span class="text-muted d-block fs-sm">Základná záloha:</span>
+                                    <span class="text-muted d-block fs-sm">{% trans %}Základná záloha:{% endtrans %}</span>
                                     <strong>[[ pitrCalc.base_backup.type.toUpperCase() ]] [[ pitrCalc.base_backup.label ]]</strong>
-                                    <span class="text-muted d-block fs-sm">zastavená [[ formatTime(pitrCalc.base_backup.stop) ]]</span>
+                                    <span class="text-muted d-block fs-sm">{% trans %}zastavená [[ formatTime(pitrCalc.base_backup.stop) ]]{% endtrans %}</span>
                                 </div>
                                 <div class="col-sm-4">
-                                    <span class="text-muted d-block fs-sm">Prehratie WAL:</span>
-                                    <strong>[[ pitrCalc.wal_segments ]] segmentov</strong>
-                                    <span class="text-muted d-block fs-sm">cca [[ formatSize(pitrCalc.wal_bytes) ]]</span>
+                                    <span class="text-muted d-block fs-sm">{% trans %}Prehratie WAL:{% endtrans %}</span>
+                                    {% trans %}<strong>[[ pitrCalc.wal_segments ]] segmentov</strong>{% endtrans %}
+                                    <span class="text-muted d-block fs-sm">{% trans %}cca [[ formatSize(pitrCalc.wal_bytes) ]]{% endtrans %}</span>
                                 </div>
                                 <div class="col-sm-4">
-                                    <span class="text-muted d-block fs-sm">Odhad doby obnovy (RTO):</span>
+                                    <span class="text-muted d-block fs-sm">{% trans %}Odhad doby obnovy (RTO):{% endtrans %}</span>
                                     <strong class="text-primary">[[ pbr.duration(pitrCalc.rto.total_s) ]]</strong>
-                                    <span class="text-muted d-block fs-sm">kopírovanie [[ pbr.duration(pitrCalc.rto.copy_s) ]] + WAL [[ pbr.duration(pitrCalc.rto.wal_s) ]]</span>
+                                    <span class="text-muted d-block fs-sm">{% trans %}kopírovanie [[ pbr.duration(pitrCalc.rto.copy_s) ]] + WAL [[ pbr.duration(pitrCalc.rto.wal_s) ]]{% endtrans %}</span>
                                 </div>
                             </div>
 
                             <!-- Vygenerovaný CLI príkaz -->
                             <div class="mt-2">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label class="small fw-bold text-muted mb-0">Príkaz pre terminál na databázovom serveri:</label>
+                                    <label class="small fw-bold text-muted mb-0">{% trans %}Príkaz pre terminál na databázovom serveri:{% endtrans %}</label>
                                     <button type="button" @click="copyPitrCommand" class="btn btn-sm" :class="pitrCopied ? 'btn-success' : 'btn-outline-primary'" style="font-size: 11px; padding: 1px 8px;">
-                                        [[ pitrCopied ? '✓ Skopírované!' : '📋 Skopírovať príkaz' ]]
+                                        [[ pitrCopied ? $t('✓ Skopírované!') : $t('📋 Skopírovať príkaz') ]]
                                     </button>
                                 </div>
                                 <div class="p-2 rounded bg-dark text-white font-monospace small user-select-all" style="word-break: break-all;">
                                     [[ pitrCalc.command ]]
                                 </div>
                                 <div class="small text-muted mt-1 fs-sm">
-                                    <strong>Postup pre DBA:</strong> Zastavte PostgreSQL (<code>sudo systemctl stop postgresql</code>), spustite príkaz vyššie pod používateľom <code>postgres</code> a po overení konzistencie službu spustite.
+                                    {% trans %}<strong>Postup pre DBA:</strong> Zastavte PostgreSQL (<code>sudo systemctl stop postgresql</code>), spustite príkaz vyššie pod používateľom <code>postgres</code> a po overení konzistencie službu spustite.{% endtrans %}
                                 </div>
                             </div>
                         </div>
                     </div>
                 </template>
-                <div class="small text-muted mt-2 fs-md">Zo súborov archívu v repozitári (repo1 na tomto serveri). Samotnú obnovu dashboard nerobí.</div>
+                <div class="small text-muted mt-2 fs-md">{% trans %}Zo súborov archívu v repozitári (repo1 na tomto serveri). Samotnú obnovu dashboard nerobí.{% endtrans %}</div>
             </div>
 
             <!-- Plány stanzy -->
             <div class="card border-0 shadow-sm rounded-4 bg-white mb-4 p-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <label class="small fw-bold text-muted text-uppercase mb-0 fs-sm">Plány zálohovania</label>
-                    <a href="/scheduler" class="small">upraviť v Plánovači →</a>
+                    <label class="small fw-bold text-muted text-uppercase mb-0 fs-sm">{% trans %}Plány zálohovania{% endtrans %}</label>
+                    <a href="/scheduler" class="small">{% trans %}upraviť v Plánovači →{% endtrans %}</a>
                 </div>
-                <div v-if="!currentSchedules.length" class="small text-warning">Stanza nemá žiaden plán zálohovania.</div>
+                <div v-if="!currentSchedules.length" class="small text-warning">{% trans %}Stanza nemá žiaden plán zálohovania.{% endtrans %}</div>
                 <div v-else class="d-flex flex-wrap gap-2">
                     <div v-for="s in currentSchedules" :key="s.id" class="plan-chip">
                         <span :class="['badge', s.type === 'full' ? 'bg-success' : (s.type === 'diff' ? 'bg-warning text-dark' : 'bg-info')]">[[ s.type.toUpperCase() ]]</span>
                         <code class="ms-1">[[ s.cron ]]</code>
-                        <span class="text-muted ms-2">ďalšia [[ s.next_run_str ]]</span>
-                        <span v-if="(s.id || '').startsWith('auto_')" class="badge bg-secondary ms-1" title="automatický plán (generuje sa pri štarte plánovača)">AUTO</span>
+                        <span class="text-muted ms-2">{% trans %}ďalšia [[ s.next_run_str ]]{% endtrans %}</span>
+                        <span v-if="(s.id || '').startsWith('auto_')" class="badge bg-secondary ms-1" title="{{ _('automatický plán (generuje sa pri štarte plánovača)') }}">AUTO</span>
                     </div>
                 </div>
                 {% if auto_plans %}
-                <div class="small text-muted mt-2">Verify beží automaticky raz týždenne v nedeľu (08:00–19:40).</div>
+                <div class="small text-muted mt-2">{% trans %}Verify beží automaticky raz týždenne v nedeľu (08:00–19:40).{% endtrans %}</div>
                 {% else %}
-                <div class="small text-muted mt-2">Automatický verify je vypnutý (<code>AUTO_PLANS=0</code>) — spusti ho tlačidlom Verify.</div>
+                <div class="small text-muted mt-2">{% trans %}Automatický verify je vypnutý (<code>AUTO_PLANS=0</code>) — spusti ho tlačidlom Verify.{% endtrans %}</div>
                 {% endif %}
             </div>
 
             <!-- Veľkosť a trvanie záloh (graf) -->
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 bg-white border">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h5 class="m-0 fw-bold text-secondary">📈 Veľkosť a trvanie záloh</h5>
-                    <span class="small text-muted">posledných [[ Math.min(30, filteredBackups.length) ]] · filter podľa histórie nižšie ([[ backupTypeFilter === 'all' ? 'všetky typy' : backupTypeFilter.toUpperCase() ]])</span>
+                    <h5 class="m-0 fw-bold text-secondary">{% trans %}📈 Veľkosť a trvanie záloh{% endtrans %}</h5>
+                    <span class="small text-muted">{% trans %}posledných [[ Math.min(30, filteredBackups.length) ]] · filter podľa histórie nižšie ([[ backupTypeFilter === 'all' ? $t('všetky typy') : backupTypeFilter.toUpperCase() ]]){% endtrans %}</span>
                 </div>
                 <div class="card-body p-3">
                     <canvas ref="backupChart" height="80"></canvas>
@@ -595,41 +595,41 @@
             <!-- História záloh -->
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5 bg-white border">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h5 class="m-0 fw-bold text-secondary">História záloh</h5>
+                    <h5 class="m-0 fw-bold text-secondary">{% trans %}História záloh{% endtrans %}</h5>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <div class="btn-group btn-group-sm" role="group">
                             <button type="button" v-for="f in ['all','full','diff','incr','error']" :key="f"
                                     @click="backupTypeFilter = f; backupPage = 1"
                                     :class="['btn', backupTypeFilter === f ? 'btn-primary' : 'btn-outline-secondary']"
                                     style="font-size:0.72rem; text-transform:uppercase;">
-                                [[ f === 'all' ? 'Všetko' : (f === 'error' ? 'Chyby' : f) ]]
+                                [[ f === 'all' ? $t('Všetko') : (f === 'error' ? $t('Chyby') : f) ]]
                                 <span v-if="f === 'error' && failures && failures.length" class="badge bg-danger ms-1">[[ failures.length ]]</span>
                             </button>
                         </div>
-                        <span class="small text-muted">[[ filteredBackups.length ]] / [[ currentStanza.backup.length ]] záznamov</span>
+                        <span class="small text-muted">{% trans %}[[ filteredBackups.length ]] / [[ currentStanza.backup.length ]] záznamov{% endtrans %}</span>
                     </div>
                 </div>
                 <div class="card-body p-0">
                     <!-- Zlyhané behy: pgbackrest info ich nemá (záloha sa do repa nezapísala) — z auditu + log -->
                     <div v-if="backupTypeFilter === 'error'" class="px-4 py-3 border-bottom">
-                        <div class="small fw-bold text-uppercase text-muted mb-2">Zlyhané behy — posledných 30 dní</div>
-                        <div v-if="failures === null" class="small text-muted">Načítavam…</div>
-                        <div v-else-if="!failures.length" class="small text-muted">Žiadny zlyhaný ani vzdaný beh.</div>
+                        <div class="small fw-bold text-uppercase text-muted mb-2">{% trans %}Zlyhané behy — posledných 30 dní{% endtrans %}</div>
+                        <div v-if="failures === null" class="small text-muted">{% trans %}Načítavam…{% endtrans %}</div>
+                        <div v-else-if="!failures.length" class="small text-muted">{% trans %}Žiadny zlyhaný ani vzdaný beh.{% endtrans %}</div>
                         <div v-for="r in failures" :key="r.ts" class="border rounded-3 p-2 mb-2">
                             <div class="d-flex flex-wrap gap-2 align-items-center small">
                                 <span class="badge bg-danger">[[ failureTitle(r) ]]</span>
                                 <span class="fw-bold">[[ new Date(r.started * 1000).toLocaleString('sk-SK') ]]</span>
                                 <span class="text-muted">[[ timeAgo(r.started) ]]</span>
                                 <span v-if="r.trigger" class="text-muted">· [[ triggerLabel(r.trigger) ]]</span>
-                                <span v-if="r.duration_s != null" class="text-muted">· trvanie [[ pbr.duration(r.duration_s) ]]</span>
-                                <span v-if="r.rc != null" class="text-muted fs-xxs" title="návratový kód pgbackrest">(kód [[ r.rc ]])</span>
+                                <span v-if="r.duration_s != null" class="text-muted">{% trans %}· trvanie [[ pbr.duration(r.duration_s) ]]{% endtrans %}</span>
+                                <span v-if="r.rc != null" class="text-muted fs-xxs" title="{{ _('návratový kód pgbackrest') }}">{% trans %}(kód [[ r.rc ]]){% endtrans %}</span>
                                 <a :href="'/audit?q=' + encodeURIComponent(selectedStanza) + '&result=error&days=30'" class="ms-auto small">audit →</a>
                             </div>
                             <div class="small mt-1 fw-bold">[[ r.cause ]]</div>
-                            <div class="small text-muted">Čo s tým: [[ r.hint ]]</div>
+                            <div class="small text-muted">{% trans %}Čo s tým: [[ r.hint ]]{% endtrans %}</div>
                             <pre v-if="r.log.length" class="small mb-0 mt-2 p-2 rounded bg-dark text-light" style="white-space:pre-wrap;max-height:14rem;overflow:auto;"><template v-for="(l, i) in r.log" :key="i"><span :class="failureLineCls(l)">[[ l ]]</span>
 </template></pre>
-                            <div v-else-if="r.action.endsWith('.finished')" class="small text-muted mt-1">V logu stanzy sa k tomuto času nenašiel riadok ERROR/WARN (log mohol byť medzitým zrotovaný).</div>
+                            <div v-else-if="r.action.endsWith('.finished')" class="small text-muted mt-1">{% trans %}V logu stanzy sa k tomuto času nenašiel riadok ERROR/WARN (log mohol byť medzitým zrotovaný).{% endtrans %}</div>
                         </div>
                     </div>
                     <div class="table-scroll">
@@ -637,51 +637,51 @@
                         <thead class="bg-light text-dark text-uppercase small fw-bold">
                             <tr>
                                 <th class="ps-4 text-start py-3">Label</th>
-                                <th>Typ</th>
+                                <th>{% trans %}Typ{% endtrans %}</th>
                                 <th>Repo</th>
-                                <th>Štart</th>
-                                <th>Trvanie</th>
-                                <th>Veľkosť</th>
+                                <th>{% trans %}Štart{% endtrans %}</th>
+                                <th>{% trans %}Trvanie{% endtrans %}</th>
+                                <th>{% trans %}Veľkosť{% endtrans %}</th>
                                 <th class="pe-4 text-end">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr v-for="b in paginatedBackups" :key="b.label">
                                 <td class="ps-4 text-start"><code :class="b.error ? 'text-danger' : 'text-info'" style="cursor:pointer;" @click="showBackupDetail(b.label)" title="Klikni pre detail">[[ b.label ]] 🔍</code>
-                                    <span v-if="anomalyOf(b)" class="ms-1 text-warning" :title="'Nezvyčajná záloha: ' + anomalyOf(b).reasons.join('; ')">⚠</span>
-                                    <span v-if="b.annotation && b.annotation.note" class="d-block small text-muted" :title="b.annotation.by ? 'poznámka od ' + b.annotation.by : ''">📝 [[ b.annotation.note ]]</span></td>
+                                    <span v-if="anomalyOf(b)" class="ms-1 text-warning" :title="$t('Nezvyčajná záloha: ') + anomalyOf(b).reasons.join('; ')">⚠</span>
+                                    <span v-if="b.annotation && b.annotation.note" class="d-block small text-muted" :title="b.annotation.by ? $t('poznámka od ') + b.annotation.by : ''">📝 [[ b.annotation.note ]]</span></td>
                                 <td><span :class="['badge', b.type === 'full' ? 'bg-success' : (b.type === 'diff' ? 'bg-warning text-dark' : 'bg-info')]">[[ b.type.toUpperCase() ]]</span></td>
                                 <td><span class="badge bg-secondary" v-if="b.repo">repo[[ b.repo ]]</span><span v-else class="text-muted">—</span></td>
                                 <td :title="timeAgo(b.timestamp.start)">[[ new Date(b.timestamp.start * 1000).toLocaleString('sk-SK') ]]</td>
                                 <td>[[ calcDuration(b.timestamp.start, b.timestamp.stop) ]]</td>
                                 <td class="fw-bold text-muted">
                                     [[ formatSize(b.info.delta) ]]
-                                    <span v-if="b.ratio" class="badge bg-light text-secondary border ms-1 fs-xs" :title="'Kompresia ' + b.ratio + '× · úspora ' + b.saved_pct + '%'">[[ b.ratio ]]×</span>
+                                    <span v-if="b.ratio" class="badge bg-light text-secondary border ms-1 fs-xs" :title="'Kompresia ' + b.ratio + $t('× · úspora ') + b.saved_pct + '%'">[[ b.ratio ]]×</span>
                                 </td>
                                 <td class="pe-4 text-end">
-                                    <span v-if="b.error" class="text-danger fw-bold small" title="Záloha dobehla, ale pgBackRest v nej našiel chyby (typicky neplatné checksumy stránok). Detail: klik na label.">✖ ERROR</span>
+                                    <span v-if="b.error" class="text-danger fw-bold small" title="{{ _('Záloha dobehla, ale pgBackRest v nej našiel chyby (typicky neplatné checksumy stránok). Detail: klik na label.') }}">✖ ERROR</span>
                                     <span v-else class="fw-bold small" style="color:#6f42c1;">✔ ok</span>
                                 </td>
                             </tr>
                             <tr v-if="!paginatedBackups.length">
-                                <td colspan="7" class="text-center text-muted py-4 small">[[ backupTypeFilter === 'error' ? 'V pgbackrest info nie je žiadna záloha s chybou.' : 'Žiadne záznamy pre tento filter.' ]]</td>
+                                <td colspan="7" class="text-center text-muted py-4 small">[[ backupTypeFilter === 'error' ? $t('V pgbackrest info nie je žiadna záloha s chybou.') : $t('Žiadne záznamy pre tento filter.') ]]</td>
                             </tr>
                         </tbody>
                     </table>
                     </div>
                     <div v-if="backupTotalPages > 1" class="d-flex justify-content-between align-items-center px-4 py-3 border-top flex-wrap gap-2">
                         <div class="d-flex align-items-center gap-2">
-                            <span class="small text-muted">na stránku:</span>
-                            <select v-model.number="backupPageSize" @change="backupPage = 1" class="form-select form-select-sm" style="width:auto;" aria-label="Počet záloh na stránku">
+                            <span class="small text-muted">{% trans %}na stránku:{% endtrans %}</span>
+                            <select v-model.number="backupPageSize" @change="backupPage = 1" class="form-select form-select-sm" style="width:auto;" aria-label="{{ _('Počet záloh na stránku') }}">
                                 <option :value="25">25</option>
                                 <option :value="50">50</option>
                                 <option :value="100">100</option>
                             </select>
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="backupPage <= 1" @click="backupPage--">‹ Predošlá</button>
-                            <span class="small text-muted">strana [[ backupPage ]] / [[ backupTotalPages ]]</span>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="backupPage >= backupTotalPages" @click="backupPage++">Ďalšia ›</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="backupPage <= 1" @click="backupPage--">{% trans %}‹ Predošlá{% endtrans %}</button>
+                            <span class="small text-muted">{% trans %}strana [[ backupPage ]] / [[ backupTotalPages ]]{% endtrans %}</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="backupPage >= backupTotalPages" @click="backupPage++">{% trans %}Ďalšia ›{% endtrans %}</button>
                         </div>
                     </div>
                 </div>
@@ -691,7 +691,7 @@
             <div id="logSection" class="mt-4 pt-4 border-top">
                 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                     <div class="d-flex align-items-center gap-2">
-                        <h5 class="fw-bold text-secondary mb-0 small text-uppercase">Posledné logy stanzy</h5>
+                        <h5 class="fw-bold text-secondary mb-0 small text-uppercase">{% trans %}Posledné logy stanzy{% endtrans %}</h5>
                         <div class="btn-group btn-group-sm" role="group">
                             <button class="fs-md" type="button" @click="setLogType('backup')"
                                     :class="['btn', logType === 'backup' ? 'btn-primary' : 'btn-outline-secondary']"
@@ -702,13 +702,13 @@
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        <span v-if="logTotal > 0" class="small text-muted">zobrazených [[ filteredLogLines.length ]] / [[ logTotal ]] riadkov</span>
+                        <span v-if="logTotal > 0" class="small text-muted">{% trans %}zobrazených [[ filteredLogLines.length ]] / [[ logTotal ]] riadkov{% endtrans %}</span>
                         <button type="button" @click="autoScroll = !autoScroll"
                                 :class="['btn btn-sm', autoScroll ? 'btn-success' : 'btn-outline-secondary']"
                                 style="font-size:0.72rem;" title="Auto-scroll">
                             ⬇ [[ autoScroll ? 'Auto' : 'Manual' ]]
                         </button>
-                        <input v-model="logFilter" placeholder="filter (error / warn / text)..." aria-label="Filter riadkov logu"
+                        <input v-model="logFilter" placeholder="filter (error / warn / text)..." aria-label="{{ _('Filter riadkov logu') }}"
                                class="form-control form-control-sm shadow-sm" style="width:220px; font-size:0.8rem;" />
                     </div>
                 </div>
@@ -716,7 +716,7 @@
                     <table style="width:100%; border-collapse:collapse;">
                         <tbody>
                             <tr v-if="!filteredLogLines.length">
-                                <td class="text-muted small p-3">[[ logFilter.trim() ? 'Žiadny riadok nezodpovedá filtru.' : (logType === 'verify' ? 'Verify log je prázdny.' : 'Log je prázdny.') ]]</td>
+                                <td class="text-muted small p-3">[[ logFilter.trim() ? $t('Žiadny riadok nezodpovedá filtru.') : (logType === 'verify' ? $t('Verify log je prázdny.') : $t('Log je prázdny.')) ]]</td>
                             </tr>
                             <tr v-for="(line, idx) in filteredLogLines" :key="idx" :style="logStyle(line)" style="border-bottom:1px solid rgba(255,255,255,0.05);">
                                 <td style="padding:4px 10px; color:#484f58; width:1%; white-space:nowrap; user-select:none; border-right:1px solid rgba(255,255,255,0.05); font-size:0.75rem;">[[ logTotal - logLines.length + idx + 1 ]]</td>
@@ -731,10 +731,10 @@
         <!-- Globálny prehľad -->
         <div v-else>
             <div class="d-flex justify-content-between align-items-center mb-4">
-                <h2 class="fw-bold mb-0 text-dark">📊 Globálny prehľad záloh</h2>
-                <span class="small text-muted" :title="paused ? 'Karta nie je viditeľná — obnovovanie pozastavené' : 'Prehľad sa obnovuje jedným volaním každých 30 s'">
-                    <template v-if="paused">⏸ pozastavené</template>
-                    <template v-else>auto-refresh za <span ref="countdown">30</span>s</template>
+                <h2 class="fw-bold mb-0 text-dark">{% trans %}📊 Globálny prehľad záloh{% endtrans %}</h2>
+                <span class="small text-muted" :title="paused ? $t('Karta nie je viditeľná — obnovovanie pozastavené') : $t('Prehľad sa obnovuje jedným volaním každých 30 s')">
+                    <template v-if="paused">{% trans %}⏸ pozastavené{% endtrans %}</template>
+                    <template v-else>{% trans %}auto-refresh za{% endtrans %} <span ref="countdown">30</span>s</template>
                 </span>
             </div>
 
@@ -743,16 +743,16 @@
                 <!-- 1. Stavy stanz -->
                 <div class="col-sm-6 col-xl-3">
                     <div class="card border-0 shadow-sm rounded-4 bg-white h-100 p-3">
-                        <span class="small fw-bold text-muted text-uppercase fs-sm">Stavy stanz</span>
+                        <span class="small fw-bold text-muted text-uppercase fs-sm">{% trans %}Stavy stanz{% endtrans %}</span>
                         <div class="d-flex align-items-baseline gap-2 mt-2">
                             <span class="fs-3 fw-bold text-dark">[[ Object.keys(metrics.stanzas).length ]]</span>
-                            <span class="small text-muted">celkom</span>
+                            <span class="small text-muted">{% trans %}celkom{% endtrans %}</span>
                         </div>
                         <div class="d-flex gap-1 flex-wrap mt-2">
                             <span class="badge bg-success" role="button" @click="overviewState = 'all'">[[ kpiOkCount ]] OK</span>
-                            <span v-if="kpiStaleCount" class="badge bg-warning text-dark" role="button" @click="overviewState = 'stale'">[[ kpiStaleCount ]] ZASTARANÁ</span>
-                            <span v-if="kpiErrorCount" class="badge bg-danger" role="button" @click="overviewState = 'error'">[[ kpiErrorCount ]] CHYBA</span>
-                            <span v-if="!kpiStaleCount && !kpiErrorCount" class="badge bg-light text-muted border">0 problémov</span>
+                            <span v-if="kpiStaleCount" class="badge bg-warning text-dark" role="button" @click="overviewState = 'stale'">{% trans %}[[ kpiStaleCount ]] ZASTARANÁ{% endtrans %}</span>
+                            <span v-if="kpiErrorCount" class="badge bg-danger" role="button" @click="overviewState = 'error'">{% trans %}[[ kpiErrorCount ]] CHYBA{% endtrans %}</span>
+                            <span v-if="!kpiStaleCount && !kpiErrorCount" class="badge bg-light text-muted border">{% trans %}0 problémov{% endtrans %}</span>
                         </div>
                     </div>
                 </div>
@@ -760,15 +760,15 @@
                 <!-- 2. Úložisko & Kapacita -->
                 <div class="col-sm-6 col-xl-3">
                     <div class="card border-0 shadow-sm rounded-4 bg-white h-100 p-3">
-                        <span class="small fw-bold text-muted text-uppercase fs-sm">Repo Úložisko</span>
+                        <span class="small fw-bold text-muted text-uppercase fs-sm">{% trans %}Repo Úložisko{% endtrans %}</span>
                         <div class="d-flex align-items-baseline gap-2 mt-2" v-if="storage && storage.total">
                             <span class="fs-3 fw-bold text-dark">[[ storage.percent ]]%</span>
                             <span class="small text-muted">[[ storage.used ]] / [[ storage.total ]] GB</span>
                         </div>
                         <div class="mt-2 small text-muted" v-if="storage">
-                            Voľné: <strong>[[ storage.free ]] GB</strong>
+                            {% trans %}Voľné: <strong>[[ storage.free ]] GB</strong>{% endtrans %}
                             <span v-if="storage.days_until_full != null" :class="storage.days_until_full < 14 ? 'text-danger fw-bold ms-1' : 'ms-1'">
-                                · cca [[ storage.days_until_full ]] dní
+                                {% trans %}· cca [[ storage.days_until_full ]] dní{% endtrans %}
                             </span>
                         </div>
                     </div>
@@ -777,19 +777,19 @@
                 <!-- 3. Aktivita / Bežiace zálohy -->
                 <div class="col-sm-6 col-xl-3">
                     <div class="card border-0 shadow-sm rounded-4 bg-white h-100 p-3">
-                        <span class="small fw-bold text-muted text-uppercase fs-sm">Aktivita záloh</span>
+                        <span class="small fw-bold text-muted text-uppercase fs-sm">{% trans %}Aktivita záloh{% endtrans %}</span>
                         <div class="d-flex align-items-baseline gap-2 mt-2">
                             <span class="fs-3 fw-bold" :class="kpiRunningCount > 0 ? 'text-warning' : 'text-success'">
                                 [[ kpiRunningCount ]]
                             </span>
-                            <span class="small text-muted">bežiacich procesov</span>
+                            <span class="small text-muted">{% trans %}bežiacich procesov{% endtrans %}</span>
                         </div>
                         <div class="mt-2">
                             <span v-if="kpiRunningCount > 0" class="badge bg-warning text-dark pulse text-truncate d-inline-block" style="max-width:100%;" :title="kpiRunningNames">
                                 RUNNING: [[ kpiRunningNames ]]
                             </span>
                             <span v-else class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
-                                ✔ Pokojný stav (0 aktívnych)
+                                {% trans %}✔ Pokojný stav (0 aktívnych){% endtrans %}
                             </span>
                         </div>
                     </div>
@@ -798,7 +798,7 @@
                 <!-- 4. Najbližší naplánovaný job -->
                 <div class="col-sm-6 col-xl-3">
                     <div class="card border-0 shadow-sm rounded-4 bg-white h-100 p-3">
-                        <span class="small fw-bold text-muted text-uppercase fs-sm">Najbližší plán</span>
+                        <span class="small fw-bold text-muted text-uppercase fs-sm">{% trans %}Najbližší plán{% endtrans %}</span>
                         <div class="d-flex align-items-baseline gap-2 mt-2" v-if="kpiNextJob">
                             <span class="fs-6 fw-bold text-primary text-truncate" :title="kpiNextJob.stanza">[[ kpiNextJob.stanza ]]</span>
                             <span class="badge" :class="kpiNextJob.type === 'full' ? 'bg-success' : kpiNextJob.type === 'diff' ? 'bg-warning text-dark' : 'bg-info'">
@@ -806,10 +806,10 @@
                             </span>
                         </div>
                         <div class="d-flex align-items-baseline gap-2 mt-2" v-else>
-                            <span class="fs-6 text-muted">Nenastavené</span>
+                            <span class="fs-6 text-muted">{% trans %}Nenastavené{% endtrans %}</span>
                         </div>
                         <div class="mt-2 small text-muted" v-if="kpiNextJob">
-                            Termín: <strong>[[ kpiNextJob.next_run ]]</strong>
+                            {% trans %}Termín: <strong>[[ kpiNextJob.next_run ]]</strong>{% endtrans %}
                         </div>
                     </div>
                 </div>
@@ -817,9 +817,9 @@
 
             <div v-if="metrics.stanzas && Object.keys(metrics.stanzas).length" class="d-flex flex-wrap gap-2 align-items-center mb-3">
                 <input v-model="overviewFilter" type="search" class="form-control form-control-sm" style="max-width:240px;"
-                       placeholder="filter: názov / prostredie" aria-label="Filter stanz">
+                       placeholder="{{ _('filter: názov / prostredie') }}" aria-label="{{ _('Filter stanz') }}">
                 <!-- rýchle filtre podľa stavu; prázdne (0) sa skryjú, okrem Všetky/Problémy -->
-                <div class="d-flex flex-wrap gap-1" role="group" aria-label="Stav">
+                <div class="d-flex flex-wrap gap-1" role="group" aria-label="{{ _('Stav') }}">
                     <template v-for="(sf, key) in stateFilters" :key="key">
                         <button v-if="sf.count || key === 'all' || key === 'problems' || overviewState === key" type="button"
                                 :class="['btn btn-sm state-chip', overviewState === key ? 'btn-primary' : 'btn-outline-secondary']"
@@ -828,18 +828,18 @@
                         </button>
                     </template>
                 </div>
-                <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="Zobrazenie">
-                    <button type="button" :class="['btn', overviewView === 'cards' ? 'btn-primary' : 'btn-outline-secondary']" @click="setOverviewView('cards')">Karty</button>
-                    <button type="button" :class="['btn', overviewView === 'table' ? 'btn-primary' : 'btn-outline-secondary']" @click="setOverviewView('table')">Tabuľka</button>
+                <div class="btn-group btn-group-sm ms-auto" role="group" aria-label="{{ _('Zobrazenie') }}">
+                    <button type="button" :class="['btn', overviewView === 'cards' ? 'btn-primary' : 'btn-outline-secondary']" @click="setOverviewView('cards')">{% trans %}Karty{% endtrans %}</button>
+                    <button type="button" :class="['btn', overviewView === 'table' ? 'btn-primary' : 'btn-outline-secondary']" @click="setOverviewView('table')">{% trans %}Tabuľka{% endtrans %}</button>
                 </div>
-                <span class="small text-muted w-100">zobrazených [[ overviewList.length ]] / [[ Object.keys(metrics.stanzas).length ]] · problémy navrchu</span>
+                <span class="small text-muted w-100">{% trans %}zobrazených [[ overviewList.length ]] / [[ Object.keys(metrics.stanzas).length ]] · problémy navrchu{% endtrans %}</span>
             </div>
 
             <!-- Súhrnný graf všetkých stanz -->
             <div class="card border-0 shadow-sm rounded-4 bg-white mb-4" v-if="metrics.stanzas && Object.keys(metrics.stanzas).length > 0">
                 <div class="card-header bg-white py-3 border-bottom">
-                    <h5 class="m-0 fw-bold text-secondary small text-uppercase">Vek poslednej úspešnej zálohy</h5>
-                    <div class="small text-muted mt-1 fs-md">Hodiny od poslednej úspešnej zálohy · čiarka = limit (2× interval plánu) · zelená OK, žltá zastaraná, červená chyba</div>
+                    <h5 class="m-0 fw-bold text-secondary small text-uppercase">{% trans %}Vek poslednej úspešnej zálohy{% endtrans %}</h5>
+                    <div class="small text-muted mt-1 fs-md">{% trans %}Hodiny od poslednej úspešnej zálohy · čiarka = limit (2× interval plánu) · zelená OK, žltá zastaraná, červená chyba{% endtrans %}</div>
                 </div>
                 <div class="card-body p-3">
                     <canvas ref="overviewChart" height="60"></canvas>
@@ -850,12 +850,12 @@
             <div class="card border-0 shadow-sm rounded-4 bg-white mb-4" v-if="timeline && heatRows.length">
                 <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap gap-2 justify-content-between align-items-center">
                     <div>
-                        <h5 class="m-0 fw-bold text-secondary small text-uppercase">Časová os záloh</h5>
-                        <div class="small text-muted mt-1 fs-md">Farba = najvyšší typ zálohy v daný deň · červený rámik = v ten deň zlyhal beh · klik na riadok = detail</div>
+                        <h5 class="m-0 fw-bold text-secondary small text-uppercase">{% trans %}Časová os záloh{% endtrans %}</h5>
+                        <div class="small text-muted mt-1 fs-md">{% trans %}Farba = najvyšší typ zálohy v daný deň · červený rámik = v ten deň zlyhal beh · klik na riadok = detail{% endtrans %}</div>
                     </div>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Rozsah">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="{{ _('Rozsah') }}">
                         <button v-for="n in [14, 30, 60, 90]" :key="n" type="button" @click="setHeatDays(n)"
-                                :class="['btn', heatDays === n ? 'btn-primary' : 'btn-outline-secondary']">[[ n ]] dní</button>
+                                :class="['btn', heatDays === n ? 'btn-primary' : 'btn-outline-secondary']">{% trans %}[[ n ]] dní{% endtrans %}</button>
                     </div>
                 </div>
                 <div class="card-body p-3">
@@ -865,7 +865,7 @@
                             <div v-for="h in heatDaysHeader" :key="h.day" :class="['hm-day', h.sunday ? 'hm-sun' : '', h.first ? 'hm-first' : '']"
                                  :title="dayLabel(h.day)">[[ h.num ]]</div>
                         </div>
-                        <div v-for="r in heatRows" :key="r.name" class="hm-row" @click="selectStanza(r.name)" role="link" :title="'Detail ' + r.name">
+                        <div v-for="r in heatRows" :key="r.name" class="hm-row" @click="selectStanza(r.name)" role="link" :title="$t('Detail ') + r.name">
                             <div class="hm-name text-truncate">[[ r.name ]]</div>
                             <div v-for="c in r.cells" :key="c.day" :class="['hm-cell', c.cls, c.bad ? 'hm-bad' : '']" :title="c.title"></div>
                         </div>
@@ -874,11 +874,11 @@
                         <span><i class="hm-cell hm-full"></i> FULL</span>
                         <span><i class="hm-cell hm-diff"></i> DIFF</span>
                         <span><i class="hm-cell hm-incr"></i> INCR</span>
-                        <span><i class="hm-cell hm-fail"></i> len zlyhané</span>
-                        <span><i class="hm-cell hm-incr hm-bad"></i> záloha + zlyhaný beh</span>
-                        <span><i class="hm-cell hm-miss"></i> chýba (denný plán)</span>
-                        <span><i class="hm-cell hm-none"></i> bez zálohy</span>
-                        <span><i class="hm-cell hm-na"></i> mimo retencie</span>
+                        <span><i class="hm-cell hm-fail"></i> {% trans %}len zlyhané{% endtrans %}</span>
+                        <span><i class="hm-cell hm-incr hm-bad"></i> {% trans %}záloha + zlyhaný beh{% endtrans %}</span>
+                        <span><i class="hm-cell hm-miss"></i> {% trans %}chýba (denný plán){% endtrans %}</span>
+                        <span><i class="hm-cell hm-none"></i> {% trans %}bez zálohy{% endtrans %}</span>
+                        <span><i class="hm-cell hm-na"></i> {% trans %}mimo retencie{% endtrans %}</span>
                     </div>
                 </div>
             </div>
@@ -887,46 +887,46 @@
             <div class="card border-0 shadow-sm rounded-4 bg-white mb-4" v-if="capacity && capacity.disk">
                 <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap gap-2 justify-content-between align-items-center">
                     <div>
-                        <h5 class="m-0 fw-bold text-secondary small text-uppercase">Kapacita repozitára</h5>
-                        <div class="small text-muted mt-1 fs-md">Hodinové vzorky obsadenosti disku · odhad z trendu za 14 dní · história [[ capacity.history_days ]] dní</div>
+                        <h5 class="m-0 fw-bold text-secondary small text-uppercase">{% trans %}Kapacita repozitára{% endtrans %}</h5>
+                        <div class="small text-muted mt-1 fs-md">{% trans %}Hodinové vzorky obsadenosti disku · odhad z trendu za 14 dní · história [[ capacity.history_days ]] dní{% endtrans %}</div>
                     </div>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Rozsah">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="{{ _('Rozsah') }}">
                         <button v-for="n in [7, 30, 90, 365]" :key="n" type="button" @click="setCapacityDays(n)"
-                                :class="['btn', capacityDays === n ? 'btn-primary' : 'btn-outline-secondary']">[[ n === 365 ? 'rok' : n + ' dní' ]]</button>
+                                :class="['btn', capacityDays === n ? 'btn-primary' : 'btn-outline-secondary']">[[ n === 365 ? $t('rok') : n + $t(' dní') ]]</button>
                     </div>
                 </div>
                 <div class="card-body p-3">
                     <div class="row g-2 mb-3 detail-grid">
                         <div class="col-6 col-md-3"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Obsadené</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Obsadené{% endtrans %}</label>
                             <span class="fw-bold">[[ formatSize(capacity.disk.used) ]]</span> <span class="text-muted">/ [[ formatSize(capacity.disk.total) ]] ([[ capacity.disk.percent ]] %)</span>
                         </div></div>
                         <div class="col-6 col-md-3"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Voľné</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Voľné{% endtrans %}</label>
                             <span class="fw-bold">[[ formatSize(capacity.disk.free) ]]</span>
                         </div></div>
                         <div class="col-6 col-md-3"><div class="detail-cell">
                             <label class="small text-muted text-uppercase d-block fs-sm">Trend</label>
-                            <span class="fw-bold" v-if="capacity.forecast.per_day != null">[[ growthText(capacity.forecast.per_day) ]] / deň</span>
-                            <span class="text-muted" v-else>málo dát</span>
-                            <span class="d-block text-muted fs-sm">[[ capacity.forecast.method === 'trend' ? 'regresia za 14 dní' : 'z delta záloh za 7 dní (história < 1 deň)' ]]</span>
+                            <span class="fw-bold" v-if="capacity.forecast.per_day != null">{% trans %}[[ growthText(capacity.forecast.per_day) ]] / deň{% endtrans %}</span>
+                            <span class="text-muted" v-else>{% trans %}málo dát{% endtrans %}</span>
+                            <span class="d-block text-muted fs-sm">[[ capacity.forecast.method === 'trend' ? $t('regresia za 14 dní') : $t('z delta záloh za 7 dní (história < 1 deň)') ]]</span>
                         </div></div>
                         <div class="col-6 col-md-3"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Miesto dôjde</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Miesto dôjde{% endtrans %}</label>
                             <span :class="['fw-bold', capacityLevel(capacity.forecast)]">[[ capacityDaysText(capacity.forecast) ]]</span>
-                            <span v-if="capacity.forecast.full_date && capacity.forecast.days_left <= 3650" class="d-block text-muted" style="font-size:0.65rem;">okolo [[ new Date(capacity.forecast.full_date).toLocaleDateString('sk-SK') ]]</span>
+                            <span v-if="capacity.forecast.full_date && capacity.forecast.days_left <= 3650" class="d-block text-muted" style="font-size:0.65rem;">{% trans %}okolo [[ new Date(capacity.forecast.full_date).toLocaleDateString('sk-SK') ]]{% endtrans %}</span>
                         </div></div>
                     </div>
                     <canvas v-if="capacity.samples && capacity.samples.length > 1" ref="capacityChart" height="60"></canvas>
-                    <div v-else class="small text-muted py-3 text-center">História sa zbiera — prvé vzorky zapisuje plánovač každú hodinu (graf od 2 vzoriek).</div>
+                    <div v-else class="small text-muted py-3 text-center">{% trans %}História sa zbiera — prvé vzorky zapisuje plánovač každú hodinu (graf od 2 vzoriek).{% endtrans %}</div>
                     <div v-if="capacityTop.length" class="mt-3">
-                        <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">Najväčšie stanzy (zálohy v repozitári, bez WAL)</label>
+                        <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">{% trans %}Najväčšie stanzy (zálohy v repozitári, bez WAL){% endtrans %}</label>
                         <div v-for="s in capacityTop" :key="s.name" class="cap-row" @click="selectStanza(s.name)" role="link">
                             <span class="cap-name text-truncate">[[ s.name ]]</span>
                             <span class="cap-bar"><span :style="{ width: Math.max(1, s.share) + '%' }"></span></span>
                             <span class="cap-size">[[ formatSize(s.size) ]]</span>
                             <span class="cap-grow" :class="s.growth_7d > 0 ? 'text-warning' : 'text-muted'"
-                                  :title="s.growth_7d == null ? 'rast za 7 dní — zatiaľ bez histórie' : 'rast za 7 dní'">
+                                  :title="s.growth_7d == null ? $t('rast za 7 dní — zatiaľ bez histórie') : $t('rast za 7 dní')">
                                 [[ growthText(s.growth_7d) ]]</span>
                         </div>
                     </div>
@@ -940,8 +940,8 @@
                     <table class="table table-hover mb-0 align-middle small table-sticky">
                         <thead class="bg-light text-uppercase fw-bold fs-sm">
                             <tr>
-                                <th class="ps-3">Stanza</th><th>Stav</th><th>Posledná úspešná</th><th>Typ</th>
-                                <th class="text-end">Veľkosť</th><th>Nasledujúca</th><th>Verify</th><th class="pe-3">Check</th>
+                                <th class="ps-3">Stanza</th><th>{% trans %}Stav{% endtrans %}</th><th>{% trans %}Posledná úspešná{% endtrans %}</th><th>{% trans %}Typ{% endtrans %}</th>
+                                <th class="text-end">{% trans %}Veľkosť{% endtrans %}</th><th>{% trans %}Nasledujúca{% endtrans %}</th><th>Verify</th><th class="pe-3">Check</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -953,8 +953,8 @@
                                 <td>
                                     <span v-if="backupStatus[name] && backupStatus[name].running" class="badge bg-warning pulse">RUNNING [[ backupStatus[name].percent != null ? backupStatus[name].percent + '%' : '' ]]</span>
                                     <span v-else :class="['badge', stateBg(details)]" :title="staleTitle(details)">[[ stateLabel(details) ]]</span>
-                                    <span v-if="details.maintenance" class="badge bg-secondary ms-1" :title="maintTitle(details.maintenance)">🛠 ÚDRŽBA</span>
-                                    <span v-if="details.last_backup_failed" class="badge bg-danger ms-1" title="Najnovšia záloha dobehla s chybami (pgbackrest info: error — typicky neplatné checksumy stránok)">✖ posledná</span>
+                                    <span v-if="details.maintenance" class="badge bg-secondary ms-1" :title="maintTitle(details.maintenance)">{% trans %}🛠 ÚDRŽBA{% endtrans %}</span>
+                                    <span v-if="details.last_backup_failed" class="badge bg-danger ms-1" title="{{ _('Najnovšia záloha dobehla s chybami (pgbackrest info: error — typicky neplatné checksumy stránok)') }}">{% trans %}✖ posledná{% endtrans %}</span>
                                 </td>
                                 <td class="text-nowrap" :title="formatTime(details.last_success_timestamp)">[[ timeAgo(details.last_success_timestamp) ]]</td>
                                 <td class="text-uppercase">[[ details.type || '—' ]]</td>
@@ -968,21 +968,21 @@
                                     <span v-else class="badge bg-danger" :title="details.version_check.error">[[ details.version_check.error_kind ]]</span>
                                 </td>
                             </tr>
-                            <tr v-if="!overviewList.length"><td colspan="8" class="text-center text-muted py-4">Žiadna stanza nezodpovedá filtru.</td></tr>
+                            <tr v-if="!overviewList.length"><td colspan="8" class="text-center text-muted py-4">{% trans %}Žiadna stanza nezodpovedá filtru.{% endtrans %}</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
             <div class="row g-4 text-dark text-start" v-if="metrics.stanzas && Object.keys(metrics.stanzas).length > 0 && overviewView === 'cards'">
-                <div v-if="!overviewList.length" class="col-12 text-center text-muted py-4">Žiadna stanza nezodpovedá filtru.</div>
+                <div v-if="!overviewList.length" class="col-12 text-center text-muted py-4">{% trans %}Žiadna stanza nezodpovedá filtru.{% endtrans %}</div>
                 <div class="col-xl-4 col-md-6" v-for="[name, details] in overviewList" :key="name">
                     <div class="card border-0 shadow-sm rounded-4 h-100 bg-white border overflow-hidden">
                         <div :class="['card-header border-0 py-3 text-white d-flex justify-content-between align-items-center', stateBg(details)]">
                             <h5 class="m-0 fw-bold small text-uppercase">[[ name ]]</h5>
                             <div class="d-flex gap-1 align-items-center">
-                                <span v-if="!details.has_schedule" class="badge bg-warning text-dark" title="Stanza nemá žiaden plán zálohovania">BEZ PLÁNU</span>
-                                <span v-if="details.maintenance" class="badge bg-secondary" :title="maintTitle(details.maintenance)">🛠 ÚDRŽBA</span>
+                                <span v-if="!details.has_schedule" class="badge bg-warning text-dark" title="{{ _('Stanza nemá žiaden plán zálohovania') }}">{% trans %}BEZ PLÁNU{% endtrans %}</span>
+                                <span v-if="details.maintenance" class="badge bg-secondary" :title="maintTitle(details.maintenance)">{% trans %}🛠 ÚDRŽBA{% endtrans %}</span>
                                 <span v-if="backupStatus[name] && backupStatus[name].running"
                                       class="badge bg-warning text-dark pulse">RUNNING</span>
                                 <span v-else class="badge rounded-pill bg-white" :class="stateText(details)" :title="staleTitle(details)">[[ stateLabel(details) ]]</span>
@@ -990,11 +990,11 @@
                         </div>
                         <div class="card-body p-4 bg-white d-flex flex-column">
                             <div v-if="details.status_code" class="alert alert-danger py-2 px-3 small mb-3">
-                                ✖ pgbackrest info: [[ details.status_message || ('kód ' + details.status_code) ]]
+                                ✖ pgbackrest info: [[ details.status_message || ($t('kód ') + details.status_code) ]]
                             </div>
                             <div v-if="details.version_check && !details.version_check.ok" class="alert alert-danger py-2 px-3 small mb-3"
                                  :title="details.version_check.error">
-                                ✖ pgbackrest check zlyhal ([[ {version_mismatch: 'rôzne verzie pgbackrest', connection: 'spojenie s DB', timeout: 'timeout'}[details.version_check.error_kind] || 'iná chyba' ]])
+                                ✖ pgbackrest check zlyhal ([[ {version_mismatch: $t('rôzne verzie pgbackrest'), connection: 'spojenie s DB', timeout: 'timeout'}[details.version_check.error_kind] || $t('iná chyba') ]])
                                 <span class="d-block text-truncate opacity-75">[[ details.version_check.error ]]</span>
                             </div>
                             <div v-if="details.stale" class="alert alert-warning py-2 px-3 small mb-3 d-flex align-items-center gap-2">
@@ -1005,28 +1005,28 @@
                                  stanza má staršiu zálohu bez chýb, takže by inak vyzerala v poriadku. -->
                             <div v-if="details.last_backup_failed" class="alert alert-danger py-2 px-3 small mb-3 d-flex align-items-center gap-2">
                                 <span>✖</span>
-                                <span>Najnovšia záloha[[ details.last_backup_type ? ' (' + details.last_backup_type.toUpperCase() + ')' : '' ]] dobehla s chybami (typicky neplatné checksumy stránok v DB). Dole vidíš poslednú zálohu <strong>bez chýb</strong>.</span>
+                                <span>{% trans %}Najnovšia záloha[[ details.last_backup_type ? ' (' + details.last_backup_type.toUpperCase() + ')' : '' ]] dobehla s chybami (typicky neplatné checksumy stránok v DB). Dole vidíš poslednú zálohu <strong>bez chýb</strong>.{% endtrans %}</span>
                             </div>
                             <div class="mb-3">
-                                <label class="small text-muted d-block text-uppercase fw-bold mb-1 fs-sm">Posledná úspešná záloha</label>
+                                <label class="small text-muted d-block text-uppercase fw-bold mb-1 fs-sm">{% trans %}Posledná úspešná záloha{% endtrans %}</label>
                                 <span class="fw-bold text-dark" style="font-size:1.1rem;">[[ formatTime(details.last_success_timestamp) ]]</span>
                                 <span class="small text-muted d-block fs-lg">[[ timeAgo(details.last_success_timestamp) ]]</span>
                             </div>
                             <div class="row g-3 mb-3 border-top pt-3 border-bottom pb-3">
                                 <div class="col-6">
-                                    <label class="small text-muted d-block fw-bold text-uppercase mb-1 fs-xs">Typ</label>
+                                    <label class="small text-muted d-block fw-bold text-uppercase mb-1 fs-xs">{% trans %}Typ{% endtrans %}</label>
                                     <div class="fw-bold text-primary text-uppercase">[[ details.type ]]</div>
                                 </div>
                                 <div class="col-6 text-end">
-                                    <label class="small text-muted d-block fw-bold text-uppercase mb-1 fs-xs">Veľkosť</label>
+                                    <label class="small text-muted d-block fw-bold text-uppercase mb-1 fs-xs">{% trans %}Veľkosť{% endtrans %}</label>
                                     <div class="fw-bold text-dark">[[ formatSize(details.size) ]]</div>
                                 </div>
                                 <div class="col-6">
-                                    <label class="small text-muted d-block fw-bold text-uppercase mb-1 fs-xs">Trvanie</label>
+                                    <label class="small text-muted d-block fw-bold text-uppercase mb-1 fs-xs">{% trans %}Trvanie{% endtrans %}</label>
                                     <div class="fw-bold text-muted">[[ details.duration || 'N/A' ]]</div>
                                 </div>
                                 <div class="col-6 text-end">
-                                    <label class="small text-muted d-block fw-bold text-uppercase mb-1 fs-xs">Nasledujúca</label>
+                                    <label class="small text-muted d-block fw-bold text-uppercase mb-1 fs-xs">{% trans %}Nasledujúca{% endtrans %}</label>
                                     <div class="fw-bold text-info" style="font-size:0.8rem;">
                                         <span v-if="details.next_type" class="badge bg-secondary me-1 fs-xs">[[ details.next_type.toUpperCase() ]]</span>
                                         [[ details.next_run || 'N/A' ]]
@@ -1036,7 +1036,7 @@
                             <!-- Mini retention + running progress -->
                             <div v-if="backupStatus[name] && backupStatus[name].running" class="mb-3">
                                 <div class="d-flex justify-content-between small text-warning fw-bold mb-1">
-                                    <span>⚡ Prebieha zálohovanie</span>
+                                    <span>{% trans %}⚡ Prebieha zálohovanie{% endtrans %}</span>
                                     <span>[[ backupStatus[name].percent != null ? backupStatus[name].percent + '%' : '...' ]]</span>
                                 </div>
                                 <div class="progress" style="height:6px;">
@@ -1057,8 +1057,8 @@
                             </div>
                             <button type="button" v-if="!details.has_schedule" @click.stop="autoSchedule(name)"
                                     class="btn btn-warning btn-sm w-100 fw-bold mb-2 py-2 shadow-sm"
-                                    title="Pridať default plány (FULL/DIFF/INCR) s nekolidujúcimi minútami">🪄 Auto-naplánovať</button>
-                            <a :href="'/stanza/' + encodeURIComponent(name)" @click.exact.prevent="selectStanza(name)" class="btn btn-outline-primary btn-sm w-100 fw-bold mt-auto py-2 shadow-sm">Prejsť na detail →</a>
+                                    title="{{ _('Pridať default plány (FULL/DIFF/INCR) s nekolidujúcimi minútami') }}">{% trans %}🪄 Auto-naplánovať{% endtrans %}</button>
+                            <a :href="'/stanza/' + encodeURIComponent(name)" @click.exact.prevent="selectStanza(name)" class="btn btn-outline-primary btn-sm w-100 fw-bold mt-auto py-2 shadow-sm">{% trans %}Prejsť na detail →{% endtrans %}</a>
                         </div>
                     </div>
                 </div>
@@ -1066,7 +1066,7 @@
             <!-- spinner len kým metriky nie sú načítané (predtým v-else na kartách
                  → točil sa aj pod tabuľkou) -->
             <div v-if="!metricsLoaded" class="text-center py-5"><div class="spinner-border text-primary"></div></div>
-            <div v-else-if="!loadError && !Object.keys(metrics.stanzas).length" class="text-center text-muted py-5">Žiadne stanzy.</div>
+            <div v-else-if="!loadError && !Object.keys(metrics.stanzas).length" class="text-center text-muted py-5">{% trans %}Žiadne stanzy.{% endtrans %}</div>
         </div>
     </div>
 
@@ -1075,27 +1075,27 @@
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden text-start">
                 <div class="modal-header border-0 bg-dark text-white">
-                    <h5 class="m-0 fw-bold small text-uppercase">📦 Detail zálohy — [[ backupDetail.label ]]</h5>
+                    <h5 class="m-0 fw-bold small text-uppercase">{% trans %}📦 Detail zálohy — [[ backupDetail.label ]]{% endtrans %}</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4" v-if="backupDetail.label">
                     <div class="row g-2 detail-grid">
                         <div class="col-6 col-md-4"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Typ</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Typ{% endtrans %}</label>
                             <span :class="['badge fs-6', backupDetail.type === 'full' ? 'bg-success' : backupDetail.type === 'diff' ? 'bg-warning text-dark' : 'bg-info']">
                                 [[ backupDetail.type?.toUpperCase() ]]
                             </span>
                         </div></div>
                         <div class="col-6 col-md-4"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">pgBackRest verzia</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}pgBackRest verzia{% endtrans %}</label>
                             <span class="fw-bold small">[[ backupDetail.backrest?.version ?? '—' ]]</span>
                         </div></div>
                         <div class="col-6 col-md-4"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Šifrovanie</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Šifrovanie{% endtrans %}</label>
                             <span class="fw-bold small">[[ backupDetail.cipher ?? 'none' ]]</span>
                         </div></div>
                         <div class="col-12 col-md-6"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Štart</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Štart{% endtrans %}</label>
                             <span class="fw-bold small">[[ backupDetail.timestamp ? new Date(backupDetail.timestamp.start * 1000).toLocaleString('sk-SK') : '' ]]</span>
                         </div></div>
                         <div class="col-12 col-md-6"><div class="detail-cell">
@@ -1103,21 +1103,21 @@
                             <span class="fw-bold small">[[ backupDetail.timestamp ? new Date(backupDetail.timestamp.stop * 1000).toLocaleString('sk-SK') : '' ]]</span>
                         </div></div>
                         <div class="col-6 col-md-4"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Veľkosť (delta)</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Veľkosť (delta){% endtrans %}</label>
                             <span class="fw-bold">[[ backupDetail.info ? formatSize(backupDetail.info.delta) : '—' ]]</span>
                         </div></div>
                         <div class="col-6 col-md-4"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Veľkosť (repo delta)</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Veľkosť (repo delta){% endtrans %}</label>
                             <span class="fw-bold">[[ backupDetail.info ? formatSize(backupDetail.info.repository?.delta) : '—' ]]</span>
                         </div></div>
                         <div class="col-6 col-md-4"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Celková veľkosť</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Celková veľkosť{% endtrans %}</label>
                             <span class="fw-bold">[[ backupDetail.info ? formatSize(backupDetail.info.size) : '—' ]]</span>
                         </div></div>
                         <div class="col-6 col-md-4" v-if="backupDetail.compression"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Kompresia / Úspora</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Kompresia / Úspora{% endtrans %}</label>
                             <span class="fw-bold text-success">[[ backupDetail.compression.ratio ]]×</span>
-                            <span class="small text-muted ms-1">([[ backupDetail.compression.saved_pct ]]% úspora)</span>
+                            <span class="small text-muted ms-1">{% trans %}([[ backupDetail.compression.saved_pct ]]% úspora){% endtrans %}</span>
                         </div></div>
                         <div class="col-12 col-md-6"><div class="detail-cell">
                             <label class="small text-muted text-uppercase d-block fs-sm">LSN start</label>
@@ -1136,7 +1136,7 @@
                             <code class="small text-primary">[[ backupDetail.archive.stop ]]</code>
                         </div></div>
                         <div class="col-12 col-md-6"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">PostgreSQL verzia</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}PostgreSQL verzia{% endtrans %}</label>
                             <span class="fw-bold">[[ backupDetail.pg_version ? 'PostgreSQL ' + backupDetail.pg_version : '—' ]]</span>
                         </div></div>
                         <div class="col-12 col-md-6"><div class="detail-cell">
@@ -1144,17 +1144,17 @@
                             <code class="small text-muted">[[ backupDetail.system_id ?? '—' ]]</code>
                         </div></div>
                         <div class="col-12" v-if="backupDetail.prior"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Prior (nadradená záloha)</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Prior (nadradená záloha){% endtrans %}</label>
                             <code class="small text-warning">[[ backupDetail.prior ]]</code>
                         </div></div>
                         <div class="col-12" v-if="backupDetail.reference?.length"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Referencie (zálohy potrebné pre restore)</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Referencie (zálohy potrebné pre restore){% endtrans %}</label>
                             <div class="d-flex flex-wrap gap-1 mt-1">
                                 <span v-for="r in backupDetail.reference" :key="r" class="badge bg-secondary" style="font-size:0.7rem; font-weight:400;">[[ r ]]</span>
                             </div>
                         </div></div>
                         <div class="col-12" v-if="backupDetail.database_ref?.length"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Databázy v zálohe</label>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Databázy v zálohe{% endtrans %}</label>
                             <div class="d-flex flex-wrap gap-1 mt-1">
                                 <span v-for="db in backupDetail.database_ref" :key="db.oid"
                                       class="badge bg-light text-dark border fs-lg">
@@ -1163,9 +1163,9 @@
                             </div>
                         </div></div>
                         <div class="col-12"><div class="detail-cell">
-                            <label class="small text-muted text-uppercase d-block fs-sm">Chyby v zálohe</label>
-                            <span :class="backupDetail.error ? 'text-danger fw-bold' : 'text-success fw-bold'">[[ backupDetail.error ? '✖ ÁNO' : '✔ NIE' ]]</span>
-                            <span v-if="backupDetail.error" class="small text-muted d-block">Záloha dobehla, ale pgBackRest v nej našiel chyby — typicky neplatné checksumy stránok (poškodené dáta v DB). Od pgBackRest 2.60 restore takej zálohy predvolene skončí chybou (<code>checksum-page-error</code>).</span>
+                            <label class="small text-muted text-uppercase d-block fs-sm">{% trans %}Chyby v zálohe{% endtrans %}</label>
+                            <span :class="backupDetail.error ? 'text-danger fw-bold' : 'text-success fw-bold'">[[ backupDetail.error ? $t('✖ ÁNO') : $t('✔ NIE') ]]</span>
+                            <span v-if="backupDetail.error" class="small text-muted d-block">{% trans %}Záloha dobehla, ale pgBackRest v nej našiel chyby — typicky neplatné checksumy stránok (poškodené dáta v DB). Od pgBackRest 2.60 restore takej zálohy predvolene skončí chybou (<code>checksum-page-error</code>).{% endtrans %}</span>
                         </div></div>
                     </div>
                 </div>
@@ -1181,29 +1181,29 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden text-start">
                 <div class="modal-header border-0">
-                    <h5 class="m-0 fw-bold small text-uppercase" id="maintenanceTitle">🛠 Údržba — [[ selectedStanza ]]</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zavrieť"></button>
+                    <h5 class="m-0 fw-bold small text-uppercase" id="maintenanceTitle">{% trans %}🛠 Údržba — [[ selectedStanza ]]{% endtrans %}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('Zavrieť') }}"></button>
                 </div>
                 <div class="modal-body p-4">
-                    <p class="small text-muted">Kým trvá, plánované zálohy a verify tejto stanzy sa nespúšťajú, v prehľade sa
-                        nepočíta medzi problémy a Zabbix triggery stanzy mlčia. Po termíne sa údržba ukončí sama.</p>
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm" for="maintHours">Trvanie</label>
+                    <p class="small text-muted">{% trans %}Kým trvá, plánované zálohy a verify tejto stanzy sa nespúšťajú, v prehľade sa
+                        nepočíta medzi problémy a Zabbix triggery stanzy mlčia. Po termíne sa údržba ukončí sama.{% endtrans %}</p>
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm" for="maintHours">{% trans %}Trvanie{% endtrans %}</label>
                     <select id="maintHours" v-model.number="maintForm.hours" class="form-select form-select-sm mb-3">
-                        <option :value="2">2 hodiny</option>
-                        <option :value="8">8 hodín</option>
-                        <option :value="24">1 deň</option>
-                        <option :value="72">3 dni</option>
-                        <option :value="168">7 dní</option>
-                        <option :value="720">30 dní (maximum)</option>
+                        <option :value="2">{% trans %}2 hodiny{% endtrans %}</option>
+                        <option :value="8">{% trans %}8 hodín{% endtrans %}</option>
+                        <option :value="24">{% trans %}1 deň{% endtrans %}</option>
+                        <option :value="72">{% trans %}3 dni{% endtrans %}</option>
+                        <option :value="168">{% trans %}7 dní{% endtrans %}</option>
+                        <option :value="720">{% trans %}30 dní (maximum){% endtrans %}</option>
                     </select>
-                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm" for="maintReason">Dôvod</label>
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm" for="maintReason">{% trans %}Dôvod{% endtrans %}</label>
                     <input id="maintReason" v-model="maintForm.reason" maxlength="200" class="form-control form-control-sm"
-                           placeholder="napr. migrácia DB na nový server">
+                           placeholder="{{ _('napr. migrácia DB na nový server') }}">
                 </div>
                 <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Zrušiť</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{% trans %}Zrušiť{% endtrans %}</button>
                     <button type="button" class="btn btn-primary btn-sm" @click="startMaintenance">
-                        [[ currentMaintenance ? 'Zmeniť údržbu' : 'Zapnúť údržbu' ]]</button>
+                        [[ currentMaintenance ? $t('Zmeniť údržbu') : $t('Zapnúť údržbu') ]]</button>
                 </div>
             </div>
         </div>

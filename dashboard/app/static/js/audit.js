@@ -1,19 +1,19 @@
-const { createApp } = Vue;
+const { createApp } = pbr;
 
 const ACTIONS = {
-    'auth.login': 'prihlásenie', 'auth.logout': 'odhlásenie', 'auth.revoked': 'prístup odobratý',
-    'backup.start': 'záloha', 'verify.start': 'verify', 'check.run': 'check', 'export.csv': 'CSV export',
-    'schedule.add': 'plán pridaný', 'schedule.delete': 'plán zmazaný', 'schedule.auto': 'auto-plány',
-    'schedule.orphans_cleanup': 'sirotky zmazané',
+    'auth.login': pbr.t('prihlásenie'), 'auth.logout': pbr.t('odhlásenie'), 'auth.revoked': pbr.t('prístup odobratý'),
+    'backup.start': pbr.t('záloha'), 'verify.start': 'verify', 'check.run': 'check', 'export.csv': pbr.t('CSV export'),
+    'schedule.add': pbr.t('plán pridaný'), 'schedule.delete': pbr.t('plán zmazaný'), 'schedule.auto': pbr.t('auto-plány'),
+    'schedule.orphans_cleanup': pbr.t('sirotky zmazané'),
     // systémové akcie (plánovač)
-    'backup.finished': 'záloha dobehla', 'backup.skipped': 'záloha vynechaná',
-    'verify.finished': 'verify dobehol', 'verify.skipped': 'verify vynechaný',
-    'scheduler.start': 'plánovač štart', 'scheduler.restart': 'plánovač reštart',
-    'data_backup.run': 'záloha data/', 'ldap.health': 'stav AD',
-    'maintenance.start': 'údržba zapnutá', 'maintenance.stop': 'údržba ukončená',
-    'maintenance.expired': 'údržba vypršala', 'export.report': 'SLA report (CSV)',
+    'backup.finished': pbr.t('záloha dobehla'), 'backup.skipped': pbr.t('záloha vynechaná'),
+    'verify.finished': pbr.t('verify dobehol'), 'verify.skipped': pbr.t('verify vynechaný'),
+    'scheduler.start': pbr.t('plánovač štart'), 'scheduler.restart': pbr.t('plánovač reštart'),
+    'data_backup.run': pbr.t('záloha data/'), 'ldap.health': pbr.t('stav AD'),
+    'maintenance.start': pbr.t('údržba zapnutá'), 'maintenance.stop': pbr.t('údržba ukončená'),
+    'maintenance.expired': pbr.t('údržba vypršala'), 'export.report': pbr.t('SLA report (CSV)'),
 };
-const TRIGGERS = { plan: 'plán', catchup: 'dobehnutie po výpadku', retry: 'opakovanie', manual: 'manuálne', auto_reconcile: 'auto-reconcile' };
+const TRIGGERS = { plan: pbr.t('plán'), catchup: pbr.t('dobehnutie po výpadku'), retry: pbr.t('opakovanie'), manual: pbr.t('manuálne'), auto_reconcile: 'auto-reconcile' };
 
 createApp({
     delimiters: ['[[', ']]'],
@@ -21,14 +21,14 @@ createApp({
         return {
             entries: [], hasMore: false, offset: 0, limit: 100, loading: false, error: '',
             f: { q: '', action: '', user: '', result: '', days: '7', actor: '' },
-            actionGroups: { 'auth.': 'prihlásenia', 'backup.': 'zálohy', 'verify.': 'verify', 'check.': 'check',
-                            'schedule.': 'plány', 'export.': 'exporty', 'scheduler.': 'plánovač',
-                            'data_backup.': 'záloha data/', 'ldap.': 'stav AD', 'maintenance.': 'údržba' },
-            results: { ok: { label: 'OK', cls: 'bg-success' }, denied: { label: 'odmietnuté', cls: 'bg-danger' },
-                       rejected: { label: 'zamietnuté', cls: 'bg-warning text-dark' },
+            actionGroups: { 'auth.': pbr.t('prihlásenia'), 'backup.': pbr.t('zálohy'), 'verify.': 'verify', 'check.': 'check',
+                            'schedule.': pbr.t('plány'), 'export.': pbr.t('exporty'), 'scheduler.': pbr.t('plánovač'),
+                            'data_backup.': pbr.t('záloha data/'), 'ldap.': pbr.t('stav AD'), 'maintenance.': pbr.t('údržba') },
+            results: { ok: { label: 'OK', cls: 'bg-success' }, denied: { label: pbr.t('odmietnuté'), cls: 'bg-danger' },
+                       rejected: { label: pbr.t('zamietnuté'), cls: 'bg-warning text-dark' },
                        rate_limited: { label: 'rate limit', cls: 'bg-warning text-dark' },
-                       skipped: { label: 'vynechané', cls: 'bg-secondary' },
-                       error: { label: 'chyba', cls: 'bg-danger' } },
+                       skipped: { label: pbr.t('vynechané'), cls: 'bg-secondary' },
+                       error: { label: pbr.t('chyba'), cls: 'bg-danger' } },
             pbr: window.pbr,
         };
     },
@@ -40,7 +40,7 @@ createApp({
             for (const k of ['q', 'action', 'user', 'result', 'actor']) if (this.f[k]) p.set(k, this.f[k]);
             const res = await pbr.api('/api/audit?' + p);
             if (res.ok) { this.entries = res.data.entries; this.hasMore = res.data.has_more; this.error = ''; }
-            else this.error = 'Audit log sa nepodarilo načítať: ' + pbr.apiError(res);
+            else this.error = pbr.t('Audit log sa nepodarilo načítať: ') + pbr.apiError(res);
             this.loading = false;
         },
         reload() { this.offset = 0; this.load(); },
@@ -63,21 +63,21 @@ createApp({
             if (e.type) parts.push(String(e.type).toUpperCase());
             if (e.cron) parts.push('cron ' + e.cron);
             if (e.check) parts.push(e.check);
-            if (e.until) parts.push('do ' + e.until);
-            if (e.days) parts.push(`obdobie ${e.days} dní`);
+            if (e.until) parts.push(pbr.t('do {until}', { until: e.until }));
+            if (e.days) parts.push(pbr.t('obdobie {n} dní', { n: e.days }));
             if (e.trigger) parts.push(TRIGGERS[e.trigger] || e.trigger);
-            if (e.by) parts.push('od ' + e.by);
-            if (e.duration_s != null) parts.push('trvanie ' + window.pbr.duration(e.duration_s));
-            if (e.rc != null && e.rc !== 0) parts.push('kód ' + e.rc);
+            if (e.by) parts.push(pbr.t('od {user}', { user: e.by }));
+            if (e.duration_s != null) parts.push(pbr.t('trvanie {duration}', { duration: pbr.duration(e.duration_s) }));
+            if (e.rc != null && e.rc !== 0) parts.push(pbr.t('kód {rc}', { rc: e.rc }));
             if (e.mode) parts.push(e.mode + (e.version ? ' v' + e.version : ''));
             if (e.to_version) parts.push(`v${e.from_version} → v${e.to_version}`);
             if (e.file) parts.push(e.file + (e.size ? ' (' + window.pbr.bytes(e.size) + ')' : ''));
-            if (e.cert_days_left != null) parts.push(`certifikát ešte ${e.cert_days_left} dní`);
-            if (e.replaced_auto) parts.push('nahradil AUTO plán');
-            if (Array.isArray(e.added)) parts.push('pridané: ' + e.added.map(x => x.type || x).join(', '));
-            if (Array.isArray(e.removed)) parts.push('zmazané: ' + e.removed.map(x => x.stanza + ' ' + x.type).join(', '));
-            if (e.suppressed) parts.push(`+${e.suppressed} ďalších 429 len v journale`);
-            if (e.journal_suppressed) parts.push(`${e.journal_suppressed}× 429 nezapísaných ani do journalu (najviac 1 riadok/s)`);
+            if (e.cert_days_left != null) parts.push(pbr.t('certifikát ešte {n} dní', { n: e.cert_days_left }));
+            if (e.replaced_auto) parts.push(pbr.t('nahradil AUTO plán'));
+            if (Array.isArray(e.added)) parts.push(pbr.t('pridané: ') + e.added.map(x => x.type || x).join(', '));
+            if (Array.isArray(e.removed)) parts.push(pbr.t('zmazané: ') + e.removed.map(x => x.stanza + ' ' + x.type).join(', '));
+            if (e.suppressed) parts.push(pbr.t('+{n} ďalších 429 len v journale', { n: e.suppressed }));
+            if (e.journal_suppressed) parts.push(pbr.t('{n}× 429 nezapísaných ani do journalu (najviac 1 riadok/s)', { n: e.journal_suppressed }));
             if (e.reason) parts.push(e.reason);
             if (e.message) parts.push('„' + e.message + '“');
             if (!parts.length && e.id) parts.push(e.id);

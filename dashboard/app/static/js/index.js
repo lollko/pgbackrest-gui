@@ -1,4 +1,4 @@
-const { createApp } = Vue
+const { createApp } = pbr;
 // /stanza/<meno> otvorí rovno detail (šablóna dá meno do data-stanza)
 const INITIAL_STANZA = document.getElementById('pbr-initial')?.dataset.stanza || '';
 const STANZA_URL = name => '/stanza/' + encodeURIComponent(name);
@@ -65,14 +65,14 @@ createApp({
             // stanza v údržbe sa nepočíta medzi problémy (zálohy sa vtedy zámerne nespúšťajú)
             const live = d => !d.maintenance;
             const defs = {
-                all:      { label: 'Všetky', test: () => true },
-                problems: { label: 'Problémy', cls: 'bg-danger', test: d => live(d) && this.hasProblem(d) },
+                all:      { label: pbr.t('Všetky'), test: () => true },
+                problems: { label: pbr.t('Problémy'), cls: 'bg-danger', test: d => live(d) && this.hasProblem(d) },
                 error:    { label: 'ERROR', cls: 'bg-danger', test: d => live(d) && d.status !== 'OK' },
-                stale:    { label: 'ZASTARANÁ', cls: 'bg-warning text-dark', test: d => d.status === 'OK' && d.stale },
-                failed:   { label: 'Zlyhala posledná', cls: 'bg-danger', test: d => live(d) && d.last_backup_failed },
-                noplan:   { label: 'Bez plánu', cls: 'bg-warning text-dark', test: d => !d.has_schedule },
-                running:  { label: 'Beží', cls: 'bg-info text-dark', test: (d, n) => !!(bs[n] && (bs[n].running || bs[n].verify_running)) },
-                maintenance: { label: 'Údržba', cls: 'bg-secondary', test: d => !!d.maintenance },
+                stale:    { label: pbr.t('ZASTARANÁ'), cls: 'bg-warning text-dark', test: d => d.status === 'OK' && d.stale },
+                failed:   { label: pbr.t('Zlyhala posledná'), cls: 'bg-danger', test: d => live(d) && d.last_backup_failed },
+                noplan:   { label: pbr.t('Bez plánu'), cls: 'bg-warning text-dark', test: d => !d.has_schedule },
+                running:  { label: pbr.t('Beží'), cls: 'bg-info text-dark', test: (d, n) => !!(bs[n] && (bs[n].running || bs[n].verify_running)) },
+                maintenance: { label: pbr.t('Údržba'), cls: 'bg-secondary', test: d => !!d.maintenance },
             };
             const all = Object.entries(this.metrics.stanzas || {});
             for (const def of Object.values(defs)) def.count = all.filter(([n, d]) => def.test(d, n)).length;
@@ -263,17 +263,17 @@ createApp({
         calcDuration(start, stop) {
             return (start && stop) ? pbr.duration(stop - start) : "N/A";
         },
-        formatTime(ts) { return pbr.ts(ts, 'Nikdy'); },
+        formatTime(ts) { return pbr.ts(ts, pbr.t('Nikdy')); },
         // Stav karty/štítku: ERROR > zastaraná (OK, ale stará) > OK
         stanzaState(d) { return d.status !== 'OK' ? 'error' : (d.stale ? 'stale' : 'ok'); },
         stateBg(d) { return { ok: 'bg-success', stale: 'bg-warning', error: 'bg-danger' }[this.stanzaState(d)]; },
         stateText(d) { return { ok: 'text-success', stale: 'text-warning', error: 'text-danger' }[this.stanzaState(d)]; },
-        stateLabel(d) { return this.stanzaState(d) === 'stale' ? 'ZASTARANÁ' : d.status.toUpperCase(); },
+        stateLabel(d) { return this.stanzaState(d) === 'stale' ? pbr.t('ZASTARANÁ') : d.status.toUpperCase(); },
         // vysvetlenie štítku ZASTARANÁ (vek zálohy vs. interval plánu)
         staleTitle(d) {
             if (!d.stale) return '';
-            return `Posledná úspešná záloha je stará ${pbr.duration(Date.now() / 1000 - d.last_success_timestamp)} — `
-                + `plán ju očakáva každých ${pbr.duration(d.expected_interval_s)}. Skontroluj log a Plánovač.`;
+            return pbr.t('Posledná úspešná záloha je stará {age} — plán ju očakáva každých {interval}. Skontroluj log a Plánovač.',
+                { age: pbr.duration(Date.now() / 1000 - d.last_success_timestamp), interval: pbr.duration(d.expected_interval_s) });
         },
         timeAgo(ts) { return pbr.ago(ts); },
         hasProblem(d) {
@@ -362,10 +362,10 @@ createApp({
         failureLineCls(l) { return / (ERROR|FATAL):/.test(l) ? 'text-danger' : (/ WARN:/.test(l) ? 'text-warning' : ''); },
         // nezvyčajná záloha (anomaly_logic) — ⚠ v histórii
         anomalyOf(b) { return ((this.currentMetrics || {}).anomalies || {})[b.label] || null; },
-        triggerLabel(t) { return { plan: 'podľa plánu', catchup: 'dobehnutie po výpadku', retry: 'opakovanie', manual: 'manuálne' }[t] || t; },
+        triggerLabel(t) { return { plan: pbr.t('podľa plánu'), catchup: pbr.t('dobehnutie po výpadku'), retry: pbr.t('opakovanie'), manual: pbr.t('manuálne') }[t] || t; },
         failureTitle(r) {
             const what = r.action.startsWith('verify.') ? 'VERIFY' : (r.type || '').toUpperCase();
-            return `${what} ${r.action.endsWith('.skipped') ? 'nespustený' : 'zlyhal'}`;
+            return `${what} ${r.action.endsWith('.skipped') ? pbr.t('nespustený') : pbr.t('zlyhal')}`;
         },
         // ---- režim údržby ----
         openMaintenance() {
@@ -376,20 +376,20 @@ createApp({
         async startMaintenance() {
             const res = await pbr.api('/api/maintenance', { method: 'POST',
                 body: { stanza: this.selectedStanza, hours: +this.maintForm.hours, reason: this.maintForm.reason } });
-            if (!res.ok) { pbr.toast('Údržba sa nezapla: ' + pbr.apiError(res), 'error'); return; }
+            if (!res.ok) { pbr.toast(pbr.t('Údržba sa nezapla: ') + pbr.apiError(res), 'error'); return; }
             bootstrap.Modal.getOrCreateInstance(document.getElementById('maintenanceModal')).hide();
-            pbr.toast(`${this.selectedStanza} v údržbe do ${pbr.ts(res.data.until)}.`, 'ok');
+            pbr.toast(pbr.t('{stanza} v údržbe do {until}.', { stanza: this.selectedStanza, until: pbr.ts(res.data.until) }), 'ok');
             this.load();
         },
         async stopMaintenance() {
-            if (!confirm(`Ukončiť údržbu stanzy ${this.selectedStanza}? Plánované zálohy sa znova spustia.`)) return;
+            if (!confirm(pbr.t('Ukončiť údržbu stanzy {stanza}? Plánované zálohy sa znova spustia.', { stanza: this.selectedStanza }))) return;
             const res = await pbr.api(`/api/maintenance/${encodeURIComponent(this.selectedStanza)}`, { method: 'DELETE' });
-            if (!res.ok) { pbr.toast('Chyba: ' + pbr.apiError(res), 'error'); return; }
-            pbr.toast('Údržba ukončená.', 'ok');
+            if (!res.ok) { pbr.toast(pbr.t('Chyba: ') + pbr.apiError(res), 'error'); return; }
+            pbr.toast(pbr.t('Údržba ukončená.'), 'ok');
             this.load();
         },
         maintTitle(m) {
-            return m ? `V údržbe do ${pbr.ts(m.until)}` + (m.reason ? ` — ${m.reason}` : '') + (m.by ? ` (${m.by})` : '') : '';
+            return m ? pbr.t('V údržbe do {until}', { until: pbr.ts(m.until) }) + (m.reason ? ` — ${m.reason}` : '') + (m.by ? ` (${m.by})` : '') : '';
         },
         formatSize(b) { return pbr.bytes(b, 2); },
         // Všetko pre prehľad jedným volaním /api/dashboard — predtým
@@ -399,7 +399,7 @@ createApp({
             this._countdownVal = 30;
             const res = await pbr.api('/api/dashboard');
             if (!res.ok) {
-                this.loadError = 'Nepodarilo sa načítať dáta (' + pbr.apiError(res) + ') — pgBackRest alebo dashboard je možno nedostupný.';
+                this.loadError = pbr.t('Nepodarilo sa načítať dáta ({error}) — pgBackRest alebo dashboard je možno nedostupný.', { error: pbr.apiError(res) });
                 this.metricsLoaded = true;
                 return;
             }
@@ -409,8 +409,8 @@ createApp({
             this.metrics = m.stanzas ? m : { stanzas: {} };
             this.stanzaIps = m.stanza_ips || {};
             this.stanzaEnvs = m.stanza_envs || {};
-            this.loadError = m.error ? ('Načítanie metrík zlyhalo: ' + m.error)
-                : (d.info === null ? 'pgBackRest info zlyhalo — zoznam záloh nie je aktuálny.' : '');
+            this.loadError = m.error ? (pbr.t('Načítanie metrík zlyhalo: ') + m.error)
+                : (d.info === null ? pbr.t('pgBackRest info zlyhalo — zoznam záloh nie je aktuálny.') : '');
             this.metricsLoaded = true;
             this.storage = d.storage || null;
             this.health = d.health || {};
@@ -437,19 +437,19 @@ createApp({
         },
         // pridá default plány FULL/DIFF/INCR stanze bez plánu
         async autoSchedule(stanza) {
-            if (!confirm(`Pridať default plány (FULL/DIFF/INCR) pre stanzu "${stanza}"?`)) return;
+            if (!confirm(pbr.t('Pridať default plány (FULL/DIFF/INCR) pre stanzu "{stanza}"?', { stanza }))) return;
             const res = await pbr.api(`/api/schedules/auto/${encodeURIComponent(stanza)}`, { method: 'POST' });
-            if (!res.ok) { pbr.toast('Chyba: ' + pbr.apiError(res), 'error'); return; }
-            pbr.toast(`Pridaných ${(res.data.added || []).length} plánov.`, 'ok');
+            if (!res.ok) { pbr.toast(pbr.t('Chyba: ') + pbr.apiError(res), 'error'); return; }
+            pbr.toast(pbr.t('Pridaných plánov: {n}.', { n: (res.data.added || []).length }), 'ok');
             this.load();
             this.fetchSchedules();
         },
         // zmaže plány pre stanzy, ktoré už v pgBackRest nie sú
         async cleanupOrphans() {
-            if (!confirm(`Odstrániť ${this.orphans.length} plánov pre neexistujúce stanzy?`)) return;
+            if (!confirm(pbr.t('Odstrániť plány pre neexistujúce stanzy ({n})?', { n: this.orphans.length }))) return;
             const res = await pbr.api('/api/schedules/orphans/cleanup', { method: 'POST' });
-            if (!res.ok) { pbr.toast('Chyba: ' + pbr.apiError(res), 'error'); return; }
-            pbr.toast(`Odstránených: ${res.data.removed}`, 'ok');
+            if (!res.ok) { pbr.toast(pbr.t('Chyba: ') + pbr.apiError(res), 'error'); return; }
+            pbr.toast(pbr.t('Odstránených: {n}', { n: res.data.removed }), 'ok');
             this.load();
         },
         // otvorí modal s detailom zálohy (pgbackrest info --set)
@@ -457,7 +457,7 @@ createApp({
             this.backupDetail = {};
             bootstrap.Modal.getOrCreateInstance(document.getElementById('backupDetailModal')).show();
             const res = await pbr.api(`/api/backup-detail?stanza=${encodeURIComponent(this.selectedStanza)}&label=${encodeURIComponent(label)}`);
-            this.backupDetail = res.ok ? res.data : { label: 'Chyba', error: true };
+            this.backupDetail = res.ok ? res.data : { label: pbr.t('Chyba'), error: true };
         },
         // priebeh zálohy otvorenej stanzy; po jej skončení obnoví prehľad a logy
         async updateBackupStatus() {
@@ -582,7 +582,7 @@ createApp({
                 data: {
                     labels: names,
                     datasets: [{
-                        label: 'Vek (h)',
+                        label: pbr.t('Vek (h)'),
                         data: ages,
                         backgroundColor: colors,
                         borderRadius: 6,
@@ -610,10 +610,10 @@ createApp({
                                     const s = this.metrics.stanzas[n];
                                     if (ctx.datasetIndex === 1) return `Limit: ${ctx.parsed.y} h`;
                                     return [
-                                        `Vek: ${ctx.parsed.y} h`,
-                                        `Typ: ${s.type || 'N/A'}`,
-                                        `Čas: ${this.formatTime(s.last_success_timestamp)}`,
-                                        `Plán: každých ${s.expected_interval_s ? pbr.duration(s.expected_interval_s) : '—'}`,
+                                        pbr.t('Vek: {n} h', { n: ctx.parsed.y }),
+                                        pbr.t('Typ: {type}', { type: s.type || 'N/A' }),
+                                        pbr.t('Čas: {time}', { time: this.formatTime(s.last_success_timestamp) }),
+                                        pbr.t('Plán: každých {interval}', { interval: s.expected_interval_s ? pbr.duration(s.expected_interval_s) : '—' }),
                                     ];
                                 }
                             }
@@ -621,7 +621,7 @@ createApp({
                     },
                     // logaritmicky: 40 min aj 12 dní v jednom grafe (lineárne
                     // jedna stará stanza splácla ostatné na nulu)
-                    scales: { y: { type: 'logarithmic', min: 0.1, title: { display: true, text: 'hodín (log)' } } }
+                    scales: { y: { type: 'logarithmic', min: 0.1, title: { display: true, text: pbr.t('hodín (log)') } } }
                 }
             });
         },
@@ -642,10 +642,10 @@ createApp({
                 data: {
                     labels,
                     datasets: [{
-                        type: 'bar', label: 'Veľkosť (GB)', data: sizes, backgroundColor: colors,
+                        type: 'bar', label: pbr.t('Veľkosť (GB)'), data: sizes, backgroundColor: colors,
                         borderRadius: 4, yAxisID: 'y', order: 2,
                     }, {
-                        type: 'line', label: 'Trvanie (min)', data: mins, borderColor: '#d2a8ff',
+                        type: 'line', label: pbr.t('Trvanie (min)'), data: mins, borderColor: '#d2a8ff',
                         backgroundColor: '#d2a8ff', pointRadius: 2, borderWidth: 2, tension: 0.2, yAxisID: 'y1', order: 1,
                     }]
                 },
@@ -658,16 +658,16 @@ createApp({
                             callbacks: {
                                 title: items => {
                                     const b = backups[items[0].dataIndex];
-                                    return `${b.type.toUpperCase()} · ${b.label}${b.error ? ' · ✖ chyba' : ''}`;
+                                    return `${b.type.toUpperCase()} · ${b.label}${b.error ? pbr.t(' · ✖ chyba') : ''}`;
                                 },
                                 label: ctx => {
                                     const b = backups[ctx.dataIndex];
                                     if (ctx.datasetIndex === 0) {
-                                        let txt = `Veľkosť: ${pbr.bytes(b.info.delta, 2)}`;
-                                        if (b.ratio) txt += ` (kompresia ${b.ratio}×, -${b.saved_pct}%)`;
+                                        let txt = pbr.t('Veľkosť: {size}', { size: pbr.bytes(b.info.delta, 2) });
+                                        if (b.ratio) txt += pbr.t(' (kompresia {ratio}×, -{saved}%)', { ratio: b.ratio, saved: b.saved_pct });
                                         return txt;
                                     }
-                                    return `Trvanie: ${this.calcDuration(b.timestamp.start, b.timestamp.stop)}`;
+                                    return pbr.t('Trvanie: {duration}', { duration: this.calcDuration(b.timestamp.start, b.timestamp.stop) });
                                 },
                             }
                         }
@@ -684,14 +684,14 @@ createApp({
         // manuálna záloha po potvrdení (s voliteľnou poznámkou, ktorá sa uloží
         // k záloze — napr. „pred upgradom“); priebeh sa ukáže o pár sekúnd
         async runBackup(stanza, type) {
-            const note = prompt(`Spustiť ${type.toUpperCase()} zálohu pre ${stanza}?\n\n`
-                + 'Voliteľná poznámka k záloze (napr. „pred upgradom PG“), najviac 120 znakov:', '');
+            const note = prompt(pbr.t('Spustiť {type} zálohu pre {stanza}?', { type: type.toUpperCase(), stanza }) + '\n\n'
+                + pbr.t('Voliteľná poznámka k záloze (napr. „pred upgradom PG“), najviac 120 znakov:'), '');
             if (note === null) return;
             const res = await pbr.api('/api/backup', { method: 'POST', body: { stanza, type, note: note.trim() } });
-            if (!res.ok) { pbr.toast('Záloha sa nespustila: ' + pbr.apiError(res), 'error'); return; }
+            if (!res.ok) { pbr.toast(pbr.t('Záloha sa nespustila: ') + pbr.apiError(res), 'error'); return; }
             // bez spätnej väzby to vyzeralo, že klik nič neurobil, kým pgbackrest
             // nezapíše prvý riadok logu
-            this.backupNotice = `${type.toUpperCase()} záloha pre ${stanza} spustená — priebeh sa zobrazí o pár sekúnd.`;
+            this.backupNotice = pbr.t('{type} záloha pre {stanza} spustená — priebeh sa zobrazí o pár sekúnd.', { type: type.toUpperCase(), stanza });
             clearTimeout(this._noticeTimer);
             this._noticeTimer = setTimeout(() => { this.backupNotice = ''; }, 30000);
             setTimeout(() => this.updateBackupStatus(), 2000);
@@ -701,8 +701,8 @@ createApp({
         async _runOutput(url, body) {
             const res = await pbr.api(url, body ? { method: 'POST', body } : {});
             if (res.data.status) return res.data;
-            return { status: 'ERROR', output: res.status ? `Server vrátil neočakávanú odpoveď (HTTP ${res.status}).`
-                                                         : 'Chyba: ' + pbr.apiError(res) };
+            return { status: 'ERROR', output: res.status ? pbr.t('Server vrátil neočakávanú odpoveď (HTTP {status}).', { status: res.status })
+                                                         : pbr.t('Chyba: ') + pbr.apiError(res) };
         },
         // modal pre výstup check/verify (zastaví predošlé sledovanie verify)
         _openOutputModal(title, text) {
@@ -713,36 +713,36 @@ createApp({
         },
         // pgbackrest check — výsledok hneď v modale
         async runCheck(stanza) {
-            this._openOutputModal('🔍 pgBackRest Check', `Spúšťam check pre "${stanza}"...`);
+            this._openOutputModal('🔍 pgBackRest Check', pbr.t('Spúšťam check pre "{stanza}"...', { stanza }));
             const d = await this._runOutput('/api/check', { stanza });
-            this.checkResult = d.output || "Žiaden výstup.";
+            this.checkResult = d.output || pbr.t('Žiaden výstup.');
         },
         // verify beží na pozadí — modal ukazuje log, kým nedobehne (polling 3 s)
         async runVerify(stanza) {
-            this._openOutputModal('🔬 pgBackRest Verify', `Spúšťam verify pre "${stanza}"...`);
+            this._openOutputModal('🔬 pgBackRest Verify', pbr.t('Spúšťam verify pre "{stanza}"...', { stanza }));
             const d = await this._runOutput('/api/verify', { stanza });
-            if (d.status === 'ERROR') { this.checkResult = d.output || "Verify zlyhal."; return; }
-            this.checkResult = (d.output || 'Verify beží…');
+            if (d.status === 'ERROR') { this.checkResult = d.output || pbr.t('Verify zlyhal.'); return; }
+            this.checkResult = (d.output || pbr.t('Verify beží…'));
             // Verify beží na pozadí — polujeme stav kým nedobehne.
             this._verifyTimer = setInterval(async () => {
                 const res = await pbr.api(`/api/verify-status?stanza=${encodeURIComponent(stanza)}`);
                 const sd = res.data;
                 if (sd.status === 'RUNNING') {
-                    this.checkResult = (sd.output || '') + `\n⏳ Verify beží… (${sd.elapsed_s || 0}s)`;
+                    this.checkResult = (sd.output || '') + '\n⏳ ' + pbr.t('Verify beží…') + ` (${sd.elapsed_s || 0}s)`;
                     return;
                 }
                 clearInterval(this._verifyTimer); this._verifyTimer = null;
                 if (!sd.status) {                  // stav sa nedal zistiť (nie výsledok verify)
-                    this.checkResult += '\nChyba pri zisťovaní stavu: ' + pbr.apiError(res);
+                    this.checkResult += '\n' + pbr.t('Chyba pri zisťovaní stavu: ') + pbr.apiError(res);
                     return;
                 }
                 const tag = sd.status === 'OK' ? '\n\n✅ Verify OK' : (sd.status === 'IDLE' ? '' : '\n\n❌ Verify ERROR');
-                this.checkResult = (sd.output || 'Žiaden výstup.') + tag;
+                this.checkResult = (sd.output || pbr.t('Žiaden výstup.')) + tag;
             }, 3000);
         },
         // dátum posledného verify + vek (h / d / týždne / mesiace)
         verifyAge(ts) {
-            if (!ts) return 'nikdy';
+            if (!ts) return pbr.t('nikdy');
             const d = new Date(ts * 1000);
             const pad = n => String(n).padStart(2, '0');
             const dateStr = `${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -750,8 +750,8 @@ createApp({
             if (ageH < 24) return `${dateStr} (${Math.floor(ageH)}h)`;
             const days = Math.floor(ageH / 24);
             if (days < 7)  return `${dateStr} (${days}d)`;
-            if (days < 60) return `${dateStr} (${Math.floor(days/7)}t)`;
-            return `${dateStr} (${Math.floor(days/30)}mes)`;
+            if (days < 60) return `${dateStr} (${Math.floor(days/7)}${pbr.t('t')})`;
+            return `${dateStr} (${Math.floor(days/30)}${pbr.t('mes')})`;
         },
         // 'ok' | 'warn' (starsi ako 14 dni) | 'bad' (nikdy / posledny zlyhal)
         verifyLevel(ts, ok) {
@@ -811,7 +811,7 @@ createApp({
         try { localStorage.removeItem('pgbr_selected_stanza'); } catch { /* private mode */ }
         this.load().then(() => {
             if (INITIAL_STANZA && !this.stanzas.find(s => s.name === INITIAL_STANZA) && !this.loadError) {
-                pbr.toast(`Stanza „${INITIAL_STANZA}“ neexistuje — zobrazený prehľad.`, 'error');
+                pbr.toast(pbr.t('Stanza „{stanza}“ neexistuje — zobrazený prehľad.', { stanza: INITIAL_STANZA }), 'error');
                 history.replaceState({}, '', '/');
             }
             this.routeFromLocation();
