@@ -1,0 +1,53 @@
+# --- Tajomstvá — nikdy necommitovať ---
+.env
+.env.*
+!.env.example
+*.hash
+dashboard_pass.hash
+*.pem
+*.key
+*.crt
+*.p12
+id_rsa*
+id_ed25519*
+
+# --- Runtime stav aplikácie (generuje dashboard za behu) ---
+schedules.json
+verify_history.json
+verify_logs/
+*.log
+logs/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Zálohy a dočasné súbory editorov ---
+*.bak
+*.orig
+*.swp
+*.swo
+*~
+*.tmp
+
+# --- Systémové ---
+lost+found/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- IDE ---
+.vscode/
+.idea/
+
+# --- Balíčky (stavia ich CI, necommitujú sa) ---
+*.tar.gz
+
+# --- Node (lint frontendu) ---
+node_modules/

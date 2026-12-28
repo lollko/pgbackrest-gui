@@ -1,0 +1,28 @@
+/* Farby a písma dashboardu — jediné miesto (base.html aj login.html).
+   Tmavá téma. */
+:root {
+    --bg: #0a0c0f;
+    --bg2: #111418;
+    --bg3: #181d24;
+    --border: #222830;
+    --border2: #2e3844;
+    --text: #d4dce8;
+    --text2: #8895a7;
+    --text3: #738499;
+    --accent: #00d4ff;
+    --accent2: #0099cc;
+    --green: #00e676;
+    --red: #ff3b55;
+    --yellow: #ffbe00;
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', 'Monaco', monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --radius: 4px;
+}
+
+/* malé písmo v šablónach (predtým desiatky style="font-size:…") */
+.fs-xxs { font-size: 0.55rem !important; }
+.fs-xs  { font-size: 0.6rem !important; }
+.fs-sm  { font-size: 0.65rem !important; }
+.fs-md  { font-size: 0.7rem !important; }
+.fs-lg  { font-size: 0.75rem !important; }
+.text-accent { color: var(--accent) !important; }

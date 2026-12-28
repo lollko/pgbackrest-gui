@@ -1,0 +1,232 @@
+"""Prihlásenie (session formulár: AD cez LDAPS + núdzový lokálny účet),
+Zabbix token a dekorátory pre routy."""
+import functools
+import hmac
+import logging
+import os
+import secrets
+import time
+from urllib.parse import urlsplit
+
+from flask import Blueprint, Response, current_app, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash
+
+import audit
+import ldap_auth
+import login_guard
+from extensions import client_ip, failed_login, limiter, login_rate_key
+
+log = logging.getLogger('app')
+bp = Blueprint('auth', __name__)
+
+
+def _read_secret_file(path):
+    """Obsah súboru s tajomstvom (hash hesla, token) bez bielych znakov; chyba = ''."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return f.read().strip()
+    except OSError as e:
+        log.warning("Nepodarilo sa nacitat secret subor %s: %s", path, e)
+        return ''
+
+
+DASHBOARD_USER = os.environ.get('DASHBOARD_USER', 'admin')
+
+# Hash hesla -- preferuje sa SUBOR (DASHBOARD_PASSWORD_HASH_FILE): scrypt hash
+# obsahuje '$', ktoré v env premennej ľahko niečo zinterpoluje (kedysi Docker
+# Compose, dnes napr. shell pri ručnom exporte).
+_hash_file = os.environ.get('DASHBOARD_PASSWORD_HASH_FILE', '').strip()
+DASHBOARD_PASSWORD_HASH = (_read_secret_file(_hash_file) if _hash_file
+                           else os.environ.get('DASHBOARD_PASSWORD_HASH', '').strip())
+
+# AD (LDAP_URL) je hlavné prihlásenie; lokálny DASHBOARD_USER + hash ostáva ako
+# núdzový účet (break-glass), keď AD nie je dostupné — každé použitie sa loguje.
+# Vypnutie: zmazať dashboard_pass.hash (resp. DASHBOARD_PASSWORD_HASH_FILE).
+_LDAP_ERRORS = ldap_auth.config_errors()
+LDAP_ON = ldap_auth.ENABLED and not _LDAP_ERRORS
+if _LDAP_ERRORS:
+    log.error("LDAP prihlásenie VYPNUTÉ — chýba/zlá konfigurácia: %s", ', '.join(_LDAP_ERRORS))
+elif LDAP_ON:
+    log.info("LDAP prihlásenie zapnuté (%s, skupina %s)", ' '.join(ldap_auth.LDAP_URLS),
+             ldap_auth.LDAP_ADMIN_GROUP_DN)
+AUTH_CONFIGURED = LDAP_ON or bool(DASHBOARD_PASSWORD_HASH)
+if not AUTH_CONFIGURED:
+    log.warning(
+        "Nie je nastavené LDAP ani DASHBOARD_PASSWORD_HASH -- VSETKY prihlasenia budu "
+        "odmietnute (503). Nastav LDAP_* alebo hash v dashboard_pass.hash a restartuj."
+    )
+
+ZABBIX_API_TOKEN = os.environ.get('ZABBIX_API_TOKEN', '')
+# ?token= v URL končí v access logoch HAProxy/gunicornu. Template
+# posiela hlavičku X-Auth-Token; po jeho importe nastav ZABBIX_ALLOW_QUERY_TOKEN=0.
+ZABBIX_ALLOW_QUERY_TOKEN = os.environ.get('ZABBIX_ALLOW_QUERY_TOKEN', '1').strip().lower() in ('1', 'true', 'yes')
+
+
+def _ct_equal(a, b):
+    """Konstantny cas aj pre ne-ASCII vstup (hmac.compare_digest na str s
+    ne-ASCII znakmi vyhodi TypeError -> predtym HTTP 500)."""
+    return hmac.compare_digest(a.encode('utf-8'), b.encode('utf-8'))
+
+
+def _session_valid():
+    """Session prihlásená a účet stále platný. AD účet sa každých
+    LDAP_RECHECK_S znova overí (vypnutý / zamknutý / mimo skupiny v AD =
+    odhlásenie, nie až po vypršaní session)."""
+    if not session.get('authenticated'):
+        return False
+    if session.get('auth') == 'ldap':
+        if not LDAP_ON:
+            return False
+        if ldap_auth.recheck_due(session.get('checked_at')):
+            ok = ldap_auth.still_allowed(session.get('dn', ''))
+            if ok is False:
+                log.warning("Odhlásený %s — účet v AD vypnutý, zamknutý alebo mimo skupiny", session.get('user'))
+                audit.record('auth.revoked', 'denied', reason='účet v AD vypnutý, zamknutý alebo mimo skupiny')
+                return False
+            # None = AD nedostupné: session ostáva, ďalší pokus o 60 s
+            # (nie pri každej požiadavke — každá by čakala na timeout)
+            session['checked_at'] = time.time() if ok else time.time() - ldap_auth.LDAP_RECHECK_S + 60
+        return True
+    # lokálny účet (aj session spred zavedenia AD) — len kým je hash nastavený
+    return bool(DASHBOARD_PASSWORD_HASH)
+
+
+def login_required(f):
+    """Session-based prihlasenie (formular + cookie).
+    Pre HTML stranky presmeruje na /login, pre /api/* vracia 401 JSON."""
+    @functools.wraps(f)
+    def decorated_function(*args, **kwargs):
+        """Neprihlásený: /api/* dostane 401 JSON, stránka presmerovanie na /login."""
+        if not AUTH_CONFIGURED:
+            if request.path.startswith('/api/'):
+                return jsonify({"error": "Autentifikácia nie je nakonfigurovaná na serveri"}), 503
+            return Response('Autentifikácia nie je nakonfigurovaná na serveri '
+                            '(chyba LDAP konfigurácia aj hash hesla).', 503,
+                            {'Content-Type': 'text/plain; charset=utf-8'})
+        if not _session_valid():
+            revoked = bool(session.get('authenticated'))
+            session.clear()
+            if request.path.startswith('/api/'):
+                return jsonify({"error": "Prihlásenie je potrebné"}), 401
+            return redirect(url_for('auth.login_page', next=request.path, **({'expired': 1} if revoked else {})))
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def zabbix_token_required(f):
+    """Token pre monitoring endpointy — hlavička X-Auth-Token alebo ?token=.
+    (?token= končí v access logoch HAProxy/gunicornu — preferuj hlavičku.)"""
+    @functools.wraps(f)
+    def decorated_function(*args, **kwargs):
+        """Bez platného tokenu 401; token sa porovnáva v konštantnom čase."""
+        if not ZABBIX_API_TOKEN:
+            return jsonify({"error": "ZABBIX_API_TOKEN nie je nastavený na serveri"}), 503
+        supplied = request.headers.get('X-Auth-Token') or (
+            request.args.get('token', '') if ZABBIX_ALLOW_QUERY_TOKEN else '')
+        if not supplied or not _ct_equal(supplied, ZABBIX_API_TOKEN):
+            return jsonify({"error": "neplatný alebo chýbajúci token"}), 401
+        return f(*args, **kwargs)
+    return decorated_function
+
+
+def _safe_next(target):
+    """Len relativna cesta v ramci appky. Predtym stacilo startswith('/'),
+    takze //evil.example (protocol-relative URL) presmeroval na cudziu domenu."""
+    if not target or not target.startswith('/') or target.startswith(('//', '/\\')):
+        return url_for('index')
+    parts = urlsplit(target)
+    if parts.scheme or parts.netloc:
+        return url_for('index')
+    return target
+
+
+def _local_login(username, password):
+    """Overí lokálny (núdzový) účet z DASHBOARD_USER / hash hesla."""
+    # Obe kontroly vzdy (bez short-circuit) -> cas odpovede neprezradi, ci sedelo meno.
+    user_ok = _ct_equal(username, DASHBOARD_USER)
+    pass_ok = bool(DASHBOARD_PASSWORD_HASH) and check_password_hash(DASHBOARD_PASSWORD_HASH, password)
+    return user_ok and pass_ok
+
+
+def _start_session(**fields):
+    """Nová session po úspešnom prihlásení (fields: user, auth, name, …)."""
+    # Nova session po prihlaseni (ochrana proti session fixation)
+    session.clear()
+    # sid: krátke ID session v každom zázname auditu (prihlásenie -> akcie ->
+    # odhlásenie sa dajú spárovať)
+    session.update(authenticated=True, sid=secrets.token_hex(4), **fields)
+    session.permanent = True
+
+
+def _try_login(username, password):
+    """-> (presmerovanie alebo None, chybová hláška)."""
+    ip = client_ip()
+    if not AUTH_CONFIGURED:
+        return None, 'Autentifikácia nie je nakonfigurovaná na serveri.'
+    if DASHBOARD_PASSWORD_HASH and _ct_equal(username, DASHBOARD_USER):
+        if not _local_login(username, password):
+            return None, None
+        # break_glass v session -> príznak dostane každý záznam auditu tejto
+        # session (predtým len samotné prihlásenie)
+        _start_session(auth='local', user=DASHBOARD_USER, name=DASHBOARD_USER, break_glass=LDAP_ON)
+        if LDAP_ON:
+            log.warning("BREAK-GLASS: prihlásenie lokálnym účtom %s z %s", DASHBOARD_USER, ip)
+        else:
+            log.info("Prihlásenie %s (lokálny účet) z %s", DASHBOARD_USER, ip)
+        audit.record('auth.login', 'ok')
+        return redirect(_safe_next(request.args.get('next'))), None
+    if not LDAP_ON:
+        _local_login(username, password)          # rovnaký čas odpovede aj pre zlé meno
+        return None, None
+    try:
+        who = ldap_auth.authenticate(username, password)
+    except ldap_auth.LdapUnavailable as e:
+        log.error("LDAP nedostupné pri prihlásení %r: %s", username[:64], e)
+        audit.record('auth.login', 'error', user=username[:64], auth='ldap', message='AD nedostupné')
+        return None, 'Active Directory je nedostupné — skús neskôr (alebo núdzový lokálny účet).'
+    if not who:
+        return None, None
+    _start_session(auth='ldap', user=who['user'], name=who['name'], dn=who['dn'], checked_at=time.time())
+    log.info("Prihlásenie %s (AD) z %s", who['user'], ip)
+    audit.record('auth.login', 'ok')
+    return redirect(_safe_next(request.args.get('next'))), None
+
+
+@bp.route('/login', methods=['GET', 'POST'])
+# rátajú sa len neúspešné pokusy; kľúč = skutočná IP klienta (TRUSTED_PROXIES)
+@limiter.limit('10 per minute', methods=['POST'], key_func=login_rate_key, deduct_when=failed_login)
+@limiter.limit('30 per minute', methods=['POST'], key_func=client_ip, deduct_when=failed_login)
+def login_page():
+    """GET = prihlasovací formulár, POST = pokus o prihlásenie (AD alebo lokálny účet)."""
+    error = None
+    if request.method == 'POST':
+        username = request.form.get('username', '')
+        resp, error = _try_login(username, request.form.get('password', ''))
+        if resp:
+            return resp
+        if error is None:
+            current_app.logger.warning("Neuspesne prihlasenie (user=%r) z %s",
+                                       username[:64], client_ip())
+            audit.record('auth.login', 'denied', user=username[:64], auth='')
+            login_guard.failed()
+            error = ('Nesprávne meno alebo heslo, alebo účet nemá prístup.' if LDAP_ON
+                     else 'Nesprávne meno alebo heslo.')
+    elif request.args.get('expired'):
+        error = 'Prístup bol ukončený — účet v AD je vypnutý, zamknutý alebo nemá oprávnenie.'
+    return render_login(error)
+
+
+def render_login(error=None):
+    """Prihlasovací formulár s chybou — aj pre odpoveď 429 (app.ratelimit_handler)."""
+    return render_template('login.html', error=error, ldap_on=LDAP_ON,
+                           upn_suffix=ldap_auth.LDAP_UPN_SUFFIX)
+
+
+@bp.route('/logout')
+def logout():
+    """Zruší session, zapíše odhlásenie do auditu a vráti na prihlásenie."""
+    if session.get('user'):
+        log.info("Odhlásenie %s", session.get('user'))
+        audit.record('auth.logout', 'ok')
+    session.clear()
+    return redirect(url_for('auth.login_page'))

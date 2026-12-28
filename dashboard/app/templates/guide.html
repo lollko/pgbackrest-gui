@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+{% block title %}Sysadmin Príručka - pgBackRest{% endblock %}
+
+{% block content %}
+<div class="guide-page" style="padding: 0 0 2rem;">
+    <!-- Hlavička stránky -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1 text-dark">📖 Sysadmin Príručka / Runbook</h2>
+            <div class="small text-muted">Prevádzkové postupy, postupy obnovy dát, riešenie incidentov a sieťová architektúra pgBackRest infraštruktúry.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <div class="btn-group btn-group-sm flex-wrap" role="group" aria-label="Rýchly filter">
+                <button type="button" @click="activeSection = 'all'" :class="['btn', activeSection === 'all' ? 'btn-primary' : 'btn-outline-secondary']">Všetko</button>
+                <button type="button" @click="activeSection = 'restore'" :class="['btn', activeSection === 'restore' ? 'btn-primary' : 'btn-outline-secondary']">1. Obnova</button>
+                <button type="button" @click="activeSection = 'backup'" :class="['btn', activeSection === 'backup' ? 'btn-primary' : 'btn-outline-secondary']">2. Zálohy</button>
+                <button type="button" @click="activeSection = 'troubleshooting'" :class="['btn', activeSection === 'troubleshooting' ? 'btn-primary' : 'btn-outline-secondary']">3. Incidenty</button>
+                <button type="button" @click="activeSection = 'architecture'" :class="['btn', activeSection === 'architecture' ? 'btn-primary' : 'btn-outline-secondary']">4. Architektúra</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="alert alert-info small mb-4">
+        <strong>Ako používať príkazy:</strong> každý kopírovateľný blok začína riadkom s premennou
+        (<code>STANZA=</code>, <code>TARGET=</code>) — doplňte hodnotu; prázdna premenná príkaz zastaví (<code>${STANZA:?}</code>), nič sa nespustí naslepo.
+        Bloky na kopírovanie obsahujú vždy len jednu akciu; zastavenie a štart databázy sú samostatné kroky.
+        Dashboard žiadny z týchto príkazov nespúšťa.
+    </div>
+
+    <!-- 1. Restore Runbook (Obnova dát) -->
+    <div v-show="activeSection === 'all' || activeSection === 'restore'" class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">1. Restore Runbook (Obnova dát zo zálohy)</h5>
+            <span class="badge bg-info text-dark">DISASTER RECOVERY</span>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">Obnova sa spúšťa <strong>na DB serveri</strong> pod používateľom <code>postgres</code>. Repozitár je na backup serveri <code>backup.example.com</code>, DB server sa naň pripája ako <code>pgbackrest</code> (<code>repo1-host</code> / <code>repo1-host-user</code> v <code>/etc/pgbackrest/pgbackrest.conf</code>). Dátový adresár je <code>pg1-path</code> z tej istej konfigurácie (napr. <code>/var/lib/postgresql/17/main</code>). Pred obnovou overte voľné miesto v ňom.</p>
+
+            <!-- 1.1 In-place obnova -->
+            <div class="mb-4">
+                <h6 class="fw-bold text-accent">1.1 In-place obnova na existujúcom serveri</h6>
+                <p class="small text-muted mb-2">Pri poškodení dát alebo potrebe vrátiť <strong>celý</strong> klaster na poslednú zálohu a WAL. Parameter <code>--delta</code> porovná existujúce súbory podľa kontrolného súčtu a prepíše len tie, ktoré sa líšia alebo chýbajú — obnova je výrazne rýchlejšia.</p>
+                <div class="alert alert-warning small mb-2">
+                    In-place obnova prepíše celý dátový adresár. Ak má databáza repliky (standby), po obnove primára ich treba znovu vytvoriť.
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Krok 1:</strong> Zastavenie PostgreSQL na DB serveri:</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl stop postgresql</code></pre>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Krok 2:</strong> Delta obnova pod používateľom postgres:</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+sudo -u postgres pgbackrest --stanza="${STANZA:?nastav STANZA}" --delta restore</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'restore-inplace')">
+                            [[ copiedKey === 'restore-inplace' ? '✓ Skopírované' : 'Kopírovať' ]]
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="small text-muted d-block mb-1"><strong>Krok 3:</strong> Spustenie PostgreSQL — až keď restore skončil bez <code>ERROR</code> (posledný riadok <code>restore command end: completed successfully</code>):</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl start postgresql</code></pre>
+                </div>
+            </div>
+
+            <!-- 1.2 Obnova na iný (cieľový) server -->
+            <div class="mb-4">
+                <h6 class="fw-bold text-accent">1.2 Obnova na iný (cieľový) server (test / nový uzol)</h6>
+                <p class="small text-muted mb-2">Pri obnove na iný server je nevyhnutné zabrániť tomu, aby obnovená databáza začala zapisovať WAL do produkčného repozitára.</p>
+
+                <div class="alert alert-warning small mb-3">
+                    <strong>Kritická bezpečnostná poistka:</strong> parameter <code>--archive-mode=off</code> v kroku 3. pgBackRest pri restore zapíše <code>archive_mode = off</code> do <code>postgresql.auto.conf</code> obnoveného adresára — nový server po štarte nebude tlačiť vlastné WAL do produkčného archívu. Bez tejto poistky databázu na cieľovom serveri nespúšťajte.
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Krok 1:</strong> Overenie SSH spojenia na backup server (cieľový server potrebuje rovnaký prístup ako produkčný DB server):</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo -u postgres ssh pgbackrest@backup.example.com true &amp;&amp; echo "SSH OK"</code></pre>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Krok 2:</strong> Definícia stanzy v <code>/etc/pgbackrest/pgbackrest.conf</code> na cieľovom serveri: <code>repo1-host=backup.example.com</code>, <code>repo1-host-user=pgbackrest</code> a <code>pg1-path</code> = prázdny dátový adresár.</span>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Krok 3:</strong> Obnova zálohy do prázdneho dátového adresára (s WAL poistkou):</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+sudo -u postgres pgbackrest --stanza="${STANZA:?nastav STANZA}" --archive-mode=off restore</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'restore-target')">
+                            [[ copiedKey === 'restore-target' ? '✓ Skopírované' : 'Kopírovať' ]]
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Krok 4:</strong> Overenie poistky pred štartom (databáza je zastavená — číta sa súbor ako <code>postgres</code>, PGDATA má práva 0700):</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>PGDATA=/var/lib/postgresql/17/main
+sudo -u postgres grep -Eq "^\s*archive_mode\s*=\s*'?off" "$PGDATA/postgresql.auto.conf" &amp;&amp; echo "OK: archive_mode = off" || echo "POZOR: archive_mode = off chýba — databázu NEŠTARTOVAŤ"</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'restore-safeguard')">
+                            [[ copiedKey === 'restore-safeguard' ? '✓ Skopírované' : 'Kopírovať' ]]
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="small text-muted d-block mb-1"><strong>Krok 5:</strong> Štart databázy — len ak krok 4 vypísal <code>OK</code>:</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl start postgresql</code></pre>
+                </div>
+            </div>
+
+            <!-- 1.3 PITR obnova -->
+            <div>
+                <h6 class="fw-bold text-accent">1.3 Point-in-Time Recovery (PITR obnova na konkrétny čas)</h6>
+                <p class="small text-muted mb-2">Vráti databázu do stavu v zadanom čase. Presný príkaz pre stanzu (s časovou zónou a kontrolou dier vo WAL) vygeneruje karta <strong>Okno obnovy</strong> v detaile stanzy — uprednostnite ho pred ručným písaním.</p>
+                <div class="alert alert-danger small mb-2">
+                    <strong>PITR na mieste vráti celý klaster</strong> — všetky transakcie po cieľovom čase sa stratia, nielen chybná zmena.
+                    Pri strate jednej tabuľky (<code>DROP TABLE</code>, chybný <code>UPDATE</code>) obnovte radšej na <strong>iný server</strong>
+                    (postup 1.2 + parametre <code>--type=time --target=…</code>) a tabuľku preneste cez <code>pg_dump -t</code>.
+                    Ak databáza ešte beží, pred obnovou na mieste spustite z dashboardu manuálnu zálohu (návrat späť).
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Krok 1:</strong> Zastavenie PostgreSQL na DB serveri:</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl stop postgresql</code></pre>
+                </div>
+
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Krok 2:</strong> PITR delta obnova s pozastavením po dosiahnutí cieľového času. Čas <strong>vždy s časovou zónou</strong> (<code>+02:00</code> letný, <code>+01:00</code> zimný čas) — bez nej ho PostgreSQL vyloží v zóne DB servera a pri zmene času je hodina 02:00–03:00 nejednoznačná:</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+TARGET=          # napr. "2026-11-03 14:30:00+01:00" — offset podľa dátumu (zimný +01:00, letný +02:00)
+sudo -u postgres pgbackrest --stanza="${STANZA:?nastav STANZA}" --type=time --target="${TARGET:?nastav TARGET s časovou zónou}" --target-action=pause --delta restore</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'restore-pitr')">
+                            [[ copiedKey === 'restore-pitr' ? '✓ Skopírované' : 'Kopírovať' ]]
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <span class="small text-muted d-block mb-1"><strong>Krok 3:</strong> Spustenie PostgreSQL a overenie stavu v psql (databáza je pozastavená v cieľovom bode):</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code>sudo systemctl start postgresql
+
+# Overenie v psql:
+# SELECT pg_is_wal_replay_paused();
+# SELECT pg_last_wal_replay_lsn();
+
+# Po overení dát uvoľnenie (promote):
+# SELECT pg_wal_replay_resume();</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Spúšťanie záloh (CLI vs UI) -->
+    <div v-show="activeSection === 'all' || activeSection === 'backup'" class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">2. Spúšťanie záloh (Web UI vs CLI)</h5>
+            <span class="badge bg-success text-dark">OPERÁCIE</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-accent">2.1 Spustenie cez webové rozhranie</h6>
+                    <ul class="small text-muted ps-3 mb-2">
+                        <li>Na <strong>Dashboarde</strong> otvorte detail stanzy.</li>
+                        <li>Vpravo hore kliknite na <strong>⚡ Záloha</strong> a zvoľte <em>Incremental</em>, <em>Differential</em> alebo <em>Full</em>.</li>
+                        <li>V okne potvrďte spustenie; <strong>poznámka</strong> je voliteľná (napr. „pred upgradom PG“) — uloží sa k záloze v repozitári a do auditu.</li>
+                        <li>Požiadavka ide do fronty plánovača; priebeh (percentá, rýchlosť, ETA) sa zobrazí v detaile stanzy o pár sekúnd.</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-accent">2.2 Spustenie cez príkazový riadok (CLI)</h6>
+                    <p class="small text-muted mb-2">Na backup serveri <code>backup.example.com</code> pod účtom <code>pgbackrest</code> (zálohu spúšťa repozitár, nie DB server):</p>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+sudo -u pgbackrest pgbackrest --stanza="${STANZA:?nastav STANZA}" --type=incr --log-level-console=info backup</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'backup-cli')">
+                            [[ copiedKey === 'backup-cli' ? '✓ Skopírované' : 'Kopírovať' ]]
+                        </button>
+                    </div>
+                    <div class="small text-muted mt-2">
+                        <code>--type=full|diff|incr</code> určuje typ; <code>--log-level-console=info</code> vypisuje stav na terminál. Detailný log je v <code>/var/log/pgbackrest/</code>. Zálohu spustenú mimo dashboardu plánovač vidí ako bežiacu a svoj beh pre stanzu odloží.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Troubleshooting najčastejších incidentov -->
+    <div v-show="activeSection === 'all' || activeSection === 'troubleshooting'" class="card border-0 shadow-sm rounded-4 mb-4">
+        <div class="card-header py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">3. Troubleshooting najčastejších incidentov</h5>
+            <span class="badge bg-warning text-dark">RIEŠENIE PROBLÉMOV</span>
+        </div>
+        <div class="card-body">
+            <!-- 3.1 Version mismatch -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-danger">ProtocolError</span>
+                    <h6 class="fw-bold mb-0 text-white">Version mismatch medzi DB serverom a backup serverom</h6>
+                </div>
+                <p class="small text-muted mb-2">Vzniká po <code>apt upgrade</code> pgBackRest len na jednej strane. Dashboard to hlási v detaile stanzy (version check každých 5 min).</p>
+                <div class="mb-2">
+                    <span class="small text-muted d-block mb-1"><strong>Diagnostika</strong> (na backup serveri, nič nemení — verzia tu a <code>check</code> cez skutočnú konfiguráciu stanzy, ktorý chybu protokolu zopakuje; verziu DB servera ukazuje aj detail stanzy):</span>
+                    <div class="code-box bg-dark p-3 rounded position-relative">
+                        <pre class="m-0 font-monospace text-light small"><code>STANZA=
+pgbackrest version; sudo -u pgbackrest pgbackrest --stanza="${STANZA:?nastav STANZA}" check</code></pre>
+                        <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                                @click="copyFromBlock($event, 'trouble-version')">
+                            [[ copiedKey === 'trouble-version' ? '✓ Skopírované' : 'Kopírovať' ]]
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <span class="small text-muted d-block mb-1"><strong>Náprava</strong> — inštaluje balíky, spúšťajte vedome a v tomto poradí: (1) na backup serveri, (2) na DB serveroch (tu cez Ansible):</span>
+                    <pre class="m-0 p-2 bg-dark font-monospace text-light small rounded"><code># 1. backup server backup.example.com:
+sudo apt update &amp;&amp; sudo apt install --only-upgrade pgbackrest
+
+# 2. DB servery (Ansible, skupina db_servers):
+ansible db_servers -b -m apt -a "name=pgbackrest state=latest update_cache=yes"</code></pre>
+                </div>
+            </div>
+
+            <!-- 3.2 WAL lag / archive-push -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-warning text-dark">WAL Lag</span>
+                    <h6 class="fw-bold mb-0 text-white">Zlyhanie archive-push a hromadenie WAL súborov v pg_wal</h6>
+                </div>
+                <p class="small text-muted mb-2">Ak PostgreSQL nedokáže archivovať WAL segmenty, hrozí zaplnenie disku na DB serveri a pád databázy. Kontroly na <strong>DB serveri</strong>:</p>
+                <ul class="small text-muted ps-3 mb-2">
+                    <li>Stav archivácie: <code>SELECT * FROM pg_stat_archiver;</code> (<code>failed_count</code>, <code>last_failed_wal</code>, <code>last_failed_time</code>) a <code>SHOW archive_command;</code></li>
+                    <li>SSH na backup server: <code>sudo -u postgres ssh pgbackrest@backup.example.com true</code></li>
+                    <li>Log archivácie: <code>/var/log/pgbackrest/&lt;stanza&gt;-archive-push*.log</code> (pri <code>archive-async</code> aj <code>-archive-push-async.log</code> a spool v <code>spool-path</code>, default <code>/var/spool/pgbackrest</code>)</li>
+                    <li>Kontrola celej cesty z backup servera: <code>sudo -u pgbackrest pgbackrest --stanza=&lt;stanza&gt; check</code> (vynúti prepnutie WAL a počká na jeho archiváciu)</li>
+                </ul>
+            </div>
+
+            <!-- 3.3 Repo lock error -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-danger">Lock Error [050]</span>
+                    <h6 class="fw-bold mb-0 text-white">Zámok stanzy (unable to acquire lock)</h6>
+                </div>
+                <p class="small text-muted mb-2">Chyba <code>[050]</code> znamená, že pre stanzu práve beží iná operácia pgBackRest — záloha, verify alebo expire. <code>archive-push</code>/<code>archive-get</code> a <code>check</code> zálohy neblokujú. Detail stanzy → História → <em>Chyby</em> ukáže, s čím beh kolidoval.</p>
+                <div class="alert alert-danger small mb-2">
+                    <strong>Varovanie pred ručným mazaním:</strong> NIKDY nemažte súbory v <code>/tmp/pgbackrest/</code> príkazom <code>rm</code>! pgBackRest používa jadrové zámky <code>flock()</code>. Zámok drží bežiaci proces v kerneli — zmazanie súboru z filesystemu proces nezastaví, ale umožní novému procesu vytvoriť kolízny zámok, čo vedie k súbežnému zápisu viacerých procesov do repozitára a nevratnej korupcii dát!
+                </div>
+                <div class="code-box bg-dark p-3 rounded position-relative">
+                    <pre class="m-0 font-monospace text-light small"><code>STANZA=
+pgrep -af "pgbackrest.*--stanza=${STANZA:?nastav STANZA}( |$)" | grep -v -- ':remote'</code></pre>
+                    <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                            @click="copyFromBlock($event, 'trouble-lock')">
+                        [[ copiedKey === 'trouble-lock' ? '✓ Skopírované' : 'Kopírovať' ]]
+                    </button>
+                </div>
+                <div class="small text-muted mt-2">Na backup serveri; prázdny výstup = nič nebeží. Potom validácia: <code>sudo -u pgbackrest pgbackrest --stanza=&lt;stanza&gt; check</code>.</div>
+            </div>
+
+            <!-- 3.4 AD / LDAPS -->
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-info text-dark">Autentifikácia</span>
+                    <h6 class="fw-bold mb-0 text-white">LDAPS / Active Directory problémy a Break-Glass núdzový účet</h6>
+                </div>
+                <p class="small text-muted mb-2">Ak sa nemožno prihlásiť doménovým účtom, overte spojenie s radičom domény na porte TCP 636 a platnosť TLS certifikátu (dashboard ho kontroluje aj sám — stav AD v Zabbixe a v <code>/api/health</code>).</p>
+                <div class="code-box bg-dark p-3 rounded position-relative">
+                    <pre class="m-0 font-monospace text-light small"><code>openssl s_client -connect dc01.example.com:636 -showcerts &lt; /dev/null</code></pre>
+                    <button type="button" class="btn btn-sm btn-outline-secondary position-absolute top-0 end-0 m-2"
+                            @click="copyFromBlock($event, 'trouble-ad')">
+                        [[ copiedKey === 'trouble-ad' ? '✓ Skopírované' : 'Kopírovať' ]]
+                    </button>
+                </div>
+                <div class="small text-muted mt-2">
+                    <strong>Break-glass:</strong> lokálny účet <code>DASHBOARD_USER</code> z <code>/etc/pgbrdashboard/environment</code>; heslo je hash v <code>/opt/pgbrdashboard/data/dashboard_pass.hash</code> (bez tohto súboru lokálne prihlásenie nefunguje). Prihlásenie na <code>https://pgbackrest.example.com/login</code>.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Architektúra a sieťové toky -->
+    <div v-show="activeSection === 'all' || activeSection === 'architecture'" class="card border-0 shadow-sm rounded-4">
+        <div class="card-header py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">4. Architektúra a sieťové toky</h5>
+            <span class="badge bg-secondary">INFRAŠTRUKTÚRA</span>
+        </div>
+        <div class="card-body">
+            <!-- 4.1 Prehľad portov -->
+            <div class="mb-4">
+                <h6 class="fw-bold text-accent">4.1 Prehľad sieťových portov a komunikácie</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>Protokol / Port</th>
+                                <th>Zdroj</th>
+                                <th>Cieľ</th>
+                                <th>Účel</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>TCP 22</code> (SSH)</td>
+                                <td>Backup server backup.example.com (<code>pgbackrest</code>)</td>
+                                <td>DB servery</td>
+                                <td>Zálohy, <code>check</code>, <code>verify</code> — pgBackRest remote protokol (iniciuje backup server)</td>
+                            </tr>
+                            <tr>
+                                <td><code>TCP 22</code> (SSH)</td>
+                                <td>DB servery (<code>postgres</code>)</td>
+                                <td>Backup server backup.example.com (<code>pgbackrest</code>)</td>
+                                <td><code>archive-push</code> / <code>archive-get</code> (WAL), restore</td>
+                            </tr>
+                            <tr>
+                                <td><code>TCP 443</code> (HTTPS)</td>
+                                <td>Používatelia, Zabbix</td>
+                                <td>HAProxy (<code>pgbackrest.example.com</code>)</td>
+                                <td>Webové rozhranie, REST API, <code>/api/zabbix</code> (token v hlavičke)</td>
+                            </tr>
+                            <tr>
+                                <td><code>TCP 8080</code></td>
+                                <td>HAProxy</td>
+                                <td>Dashboard backup.example.com:8080 (Gunicorn)</td>
+                                <td>Backend za HAProxy; health check <code>/healthz</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>TCP 636</code> (LDAPS)</td>
+                                <td>Dashboard (backup server)</td>
+                                <td>Active Directory <code>dc01.example.com</code></td>
+                                <td>Prihlásenie doménových účtov cez TLS</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 4.2 Dve oddelené služby -->
+            <div>
+                <h6 class="fw-bold text-accent">4.2 Oddelené systémové služby</h6>
+                <p class="small text-muted mb-2">Aplikácia beží ako dve <code>systemd</code> služby; plánovanie drží tá, ktorá má zámok <code>data/scheduler.lock</code>:</p>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="card h-100 bg-light p-3 border">
+                            <div class="fw-bold text-white mb-1">🌐 pgbrdashboard.service (web)</div>
+                            <div class="small text-muted">
+                                Gunicorn / Flask: dashboard, grafy a API. Reštart webu (napr. pri deployi) <strong>nepreruší</strong> bežiace zálohy — beží ich plánovač.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card h-100 bg-light p-3 border">
+                            <div class="fw-bold text-white mb-1">⏱️ pgbrdashboard-scheduler.service (plánovač)</div>
+                            <div class="small text-muted">
+                                APScheduler: plánované zálohy, nedeľný verify, catch-up po výpadku; manuálne zálohy z webu prijíma cez frontu. <strong>Ručný reštart plánovača ukončí bežiace zálohy</strong> — deploy ho preto reštartuje až vtedy, keď nebeží žiadna jeho záloha ani verify.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/guide.js') }}"></script>
+{% endblock %}

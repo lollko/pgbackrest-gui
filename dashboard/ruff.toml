@@ -1,0 +1,17 @@
+# Lint backendu:  cd dashboard && ruff check app tests
+target-version = "py311"
+line-length = 120
+
+[lint]
+select = ["E", "W", "F", "B", "UP", "SIM", "PL", "RUF", "C4", "PERF", "RET", "PIE", "ERA", "BLE", "S"]
+ignore = [
+    "E501",     # dlhe riadky (slovenske komentare, JSON mapovania)
+    "PLR2004",  # magicke cisla (prahy v sekundach su citatelnejsie inline)
+    "PLR0911", "PLR0912", "PLR0915",  # zlozitost funkcii -- sledujeme pri review
+    "RUF001", "RUF002", "RUF003",     # nejednoznacne unicode znaky v slovencine
+    "S603", "S607",  # subprocess s listom argumentov (nie shell) je zamer
+    "S108",     # /tmp ako default PBR_VERIFY_DIR (v produkcii nastavene inak)
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "PLC0415"]

@@ -1,0 +1,43 @@
+# /etc/systemd/system/pgbrdashboard.service
+#
+# Referenčná kópia — setup-server.sh ju NEinštaluje, aby neprepísal živý unit.
+# Pred prvým použitím porovnaj so serverom:
+#   diff <(systemctl cat pgbrdashboard.service | tail -n +2) deploy/pgbrdashboard.service
+[Unit]
+Description=pgBackRest Dashboard (Flask + gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pgbackrest
+Group=pgbackrest
+WorkingDirectory=/opt/pgbrdashboard/app
+EnvironmentFile=/etc/pgbrdashboard/environment
+# 1 worker: APScheduler sa inicializuje pri importe app.py — viac workerov
+# = viac plánovačov = každá záloha by sa spustila viackrát.
+ExecStart=/opt/pgbrdashboard/venv/bin/gunicorn \
+    --bind 127.0.0.1:8080 \
+    --workers 1 --threads 8 --worker-class gthread \
+    --timeout 120 \
+    --access-logfile /var/log/pgbrdashboard/access.log \
+    --error-logfile /var/log/pgbrdashboard/error.log \
+    app:app
+Restart=on-failure
+RestartSec=5
+# /var/log/pgbrdashboard: access/error gunicornu + app.log (Flask,
+# AUDIT). systemd ho vytvorí pre User= a sprístupní na zápis aj pri
+# ProtectSystem=strict; rotácia /etc/logrotate.d/pgbrdashboard. Na živom
+# serveri to nastaví deploy/install-logging.sh (drop-in logs.conf).
+LogsDirectory=pgbrdashboard
+LogsDirectoryMode=0750
+
+# Security hardening — sandbox filesystem. Každá cesta, kam pgbackrest
+# zapisuje, musí byť v ReadWritePaths (inak "Read-only file system").
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+ReadWritePaths=/opt/pgbrdashboard /tmp/pgbackrest /var/log/pgbackrest /home/pgbackrest /var/lib/pgbackrest
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,37 @@
+# /etc/systemd/system/pgbrdashboard-scheduler.service
+#
+# Plánovač záloh pgBackRest Dashboardu oddelený od webu. Zálohy,
+# verify, version check, záloha data/ a kontrola AD bežia v cgroup tejto
+# služby — reštart webu (deploy) ich nepreruší. Inštalácia:
+#   sudo bash deploy/install-scheduler.sh
+#
+# Kým plánovanie drží web (zámok data/scheduler.lock), služba čaká a prevezme
+# ho pri jeho najbližšom reštarte. Po nasadení novej verzie sa ukončí sama,
+# keď nebeží žiadna jej pgbackrest úloha — Restart=always ju spustí s novým
+# kódom (deploy ju nereštartuje, pbr-deploy na to nemá právo).
+[Unit]
+Description=pgBackRest Dashboard — plánovač záloh
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pgbackrest
+Group=pgbackrest
+WorkingDirectory=/opt/pgbrdashboard/app
+EnvironmentFile=/etc/pgbrdashboard/environment
+ExecStart=/opt/pgbrdashboard/venv/bin/python /opt/pgbrdashboard/app/scheduler_service.py
+Restart=always
+RestartSec=5
+# stop (reboot, ručný restart) ukončí aj bežiace zálohy — ako doteraz pri webe
+TimeoutStopSec=30
+# /var/log/pgbrdashboard/scheduler.log, rotácia /etc/logrotate.d/pgbrdashboard
+LogsDirectory=pgbrdashboard
+LogsDirectoryMode=0750
+
+ProtectSystem=strict
+NoNewPrivileges=true
+ReadWritePaths=/opt/pgbrdashboard /tmp/pgbackrest /var/log/pgbackrest /home/pgbackrest /var/lib/pgbackrest
+
+[Install]
+WantedBy=multi-user.target

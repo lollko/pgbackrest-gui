@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Audit - pgBackRest{% endblock %}
+
+{% block content %}
+<!-- id="app" je na vonkajšom <div> v base.html; tu by bolo duplicitné -->
+<div style="padding: 0 0 2rem;">
+    <div class="card border-0 shadow-sm rounded-4 bg-white">
+        <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap gap-2 justify-content-between align-items-center">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">Audit log — kto, kedy a čo urobil (ľudia aj plánovač)</h5>
+            <span class="small text-muted">[[ loading ? 'načítavam…' : (entries.length + (hasMore ? '+' : '') + ' záznamov') ]]</span>
+        </div>
+        <div class="card-body border-bottom">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Hľadať</label>
+                    <input v-model="f.q" @input="reloadDebounced" type="search" class="form-control form-control-sm"
+                           placeholder="stanza, cron, IP, text…" aria-label="Hľadať">
+                </div>
+                <div class="col-md-1">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Kto</label>
+                    <select v-model="f.actor" @change="reload" class="form-select form-select-sm" aria-label="Kto">
+                        <option value="">všetci</option>
+                        <option value="user">ľudia</option>
+                        <option value="system">systém</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Akcia</label>
+                    <select v-model="f.action" @change="reload" class="form-select form-select-sm" aria-label="Akcia">
+                        <option value="">všetky</option>
+                        <option v-for="(label, key) in actionGroups" :key="key" :value="key">[[ label ]]</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Používateľ</label>
+                    <input v-model="f.user" @input="reloadDebounced" type="search" class="form-control form-control-sm" placeholder="meno" aria-label="Používateľ">
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Výsledok</label>
+                    <select v-model="f.result" @change="reload" class="form-select form-select-sm" aria-label="Výsledok">
+                        <option value="">všetky</option>
+                        <option v-for="(r, key) in results" :key="key" :value="key">[[ r.label ]]</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Obdobie</label>
+                    <select v-model="f.days" @change="reload" class="form-select form-select-sm" aria-label="Obdobie">
+                        <option value="1">24 h</option>
+                        <option value="7">7 dní</option>
+                        <option value="30">30 dní</option>
+                        <option value="0">všetko</option>
+                    </select>
+                </div>
+                <div class="col-md-1 text-end">
+                    <button type="button" @click="reload" class="btn btn-outline-secondary btn-sm w-100" title="Obnoviť" aria-label="Obnoviť">↻</button>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0 table-scroll">
+            <div v-if="error" class="alert alert-danger m-3 small">[[ error ]]</div>
+            <div v-else-if="!loading && !entries.length" class="text-center text-muted py-5 small">Žiadne záznamy pre zvolený filter.</div>
+            <table v-else class="table table-hover mb-0 align-middle small table-sticky">
+                <thead class="bg-light text-uppercase fw-bold fs-sm">
+                    <tr>
+                        <th class="ps-4 py-3">Čas</th>
+                        <th>Používateľ</th>
+                        <th>Akcia</th>
+                        <th>Podrobnosti</th>
+                        <th>Výsledok</th>
+                        <th class="pe-4">IP klienta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(e, i) in entries" :key="e.ts + '-' + i">
+                        <td class="ps-4 text-nowrap text-muted" :title="ago(e.ts)">[[ pbr.ts(e.ts) ]]</td>
+                        <td class="text-nowrap" v-if="e.auth === 'system'">
+                            <span class="text-muted" title="akcia plánovača (nie používateľa)">⚙ systém</span>
+                        </td>
+                        <td class="text-nowrap" v-else>
+                            <span :title="e.auth === 'ldap' ? 'Active Directory' : (e.auth === 'local' ? 'lokálny (núdzový) účet' : '')">[[ e.auth === 'ldap' ? '👤' : (e.auth === 'local' ? '🔑' : '') ]]</span>
+                            <span class="fw-bold">[[ e.user || '—' ]]</span>
+                            <span v-if="e.auth === 'ldap'" class="badge bg-info text-dark ms-1 fs-xxs" title="účet z Active Directory">AD</span>
+                            <span v-if="e.break_glass" class="badge bg-danger ms-1 fs-xxs"
+                                  title="lokálny núdzový účet použitý pri zapnutom AD prihlásení">BREAK-GLASS</span>
+                            <span v-else-if="e.auth === 'local' && e.break_glass === false" class="badge bg-secondary ms-1 fs-xxs" title="lokálny účet (AD prihlásenie vypnuté)">LOKÁLNY</span>
+                            <a v-if="e.sid" href="#" @click.prevent="filterSid(e.sid)" class="ms-1 font-monospace text-muted text-decoration-none fs-xs"
+                               :title="'session ' + e.sid + ' — klik: všetky akcie tejto session'">#[[ e.sid ]]</a>
+                        </td>
+                        <td class="text-nowrap"><span :class="['badge', actionClass(e.action)]">[[ actionLabel(e.action) ]]</span></td>
+                        <td class="text-break" style="max-width:420px;">[[ details(e) ]]</td>
+                        <td><span :class="['badge', (results[e.result] || {}).cls || 'bg-secondary']" :title="e.status ? 'HTTP ' + e.status : ''">[[ (results[e.result] || {}).label || e.result ]]</span></td>
+                        <td class="pe-4 font-monospace text-muted text-nowrap" :title="e.xff ? 'X-Forwarded-For: ' + e.xff + ' · spojenie z ' + e.ip : ''">[[ clientIp(e) ]]</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center" v-if="offset > 0 || hasMore">
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="offset === 0" @click="page(-1)">← Novšie</button>
+            <span class="small text-muted">[[ offset + 1 ]]–[[ offset + entries.length ]]</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" :disabled="!hasMore" @click="page(1)">Staršie →</button>
+        </div>
+    </div>
+    <p class="small text-muted mt-3 mb-0">Záznamy sú v <code>data/audit.jsonl</code> (rotácia podľa veľkosti) a súčasne v journale služby
+        (<code>journalctl -u pgbrdashboard | grep AUDIT</code>).</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/audit.js') }}"></script>
+{% endblock %}

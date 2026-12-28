@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Plánovač - pgBackRest{% endblock %}
+
+{% block content %}
+<!-- id="app" je na vonkajšom <div> v base.html; tu by bolo duplicitné -->
+<div style="padding: 0 0 2rem;">
+    <div v-if="loadError" class="alert alert-danger" role="alert">⚠ [[ loadError ]]</div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-4 text-secondary small text-uppercase">Pridať nový plán</h5>
+
+            <!-- Stanza + Typ -->
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Stanza</label>
+                    <select v-model="newSched.stanza" class="form-select form-select-sm shadow-sm" aria-label="Stanza">
+                        <option value="" disabled>-- vyber stanzu --</option>
+                        <option v-for="s in stanzas" :key="s.name" :value="s.name">[[ s.name ]]</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Typ zálohy</label>
+                    <select v-model="newSched.type" class="form-select form-select-sm shadow-sm" aria-label="Typ zálohy">
+                        <option value="incr">Incremental</option>
+                        <option value="diff">Differential</option>
+                        <option value="full">Full</option>
+       
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <label class="small fw-bold text-muted text-uppercase d-block mb-1 fs-sm">Šablóny</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button class="fs-lg" type="button" v-for="t in templates" :key="t.label"
+                            @click="applyTemplate(t)"
+                            :class="['btn btn-sm shadow-sm', activeTemplate === t.label ? 'btn-primary' : 'btn-outline-secondary']"
+                           >
+                            [[ t.label ]]
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cron builder -->
+            <label class="small fw-bold text-muted text-uppercase d-block mb-2 fs-sm">Cron expression</label>
+            <div class="row g-2 mb-2">
+                <div class="col" v-for="(part, idx) in cronParts" :key="idx">
+                    <div class="text-center">
+                        <div class="small text-muted mb-1 fs-sm">[[ part.label ]]</div>
+                        <input v-model="part.value"
+                               @input="onCronInput"
+                               :class="['form-control form-control-sm text-center font-monospace shadow-sm', part.error ? 'is-invalid' : '']"
+                               :placeholder="part.placeholder" :aria-label="'Cron — ' + part.label" />
+                        <div v-if="part.error" class="text-danger fs-sm">[[ part.error ]]</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Výsledný cron + preview -->
+            <div class="bg-light rounded-3 p-3 mb-3">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="small text-muted">Cron:</span>
+                    <code class="fw-bold">[[ cronString ]]</code>
+                    <span v-if="cronValid" class="badge bg-success ms-1">platný</span>
+                    <span v-else class="badge bg-danger ms-1">neplatný</span>
+                </div>
+                <div v-if="nextRuns.length" class="d-flex flex-wrap gap-2">
+                    <span v-for="run in nextRuns" :key="run"
+                          class="badge bg-white text-dark border" style="font-size:0.75rem; font-weight:400;">
+                        [[ run ]]
+                    </span>
+                </div>
+                <div v-else-if="previewError" class="text-danger small">[[ previewError ]]</div>
+            </div>
+
+            <!-- Duplikát warning -->
+            <div v-if="duplicateWarning" class="alert alert-warning py-2 small mb-3">
+                ⚠ [[ duplicateWarning ]]
+            </div>
+
+            <!-- Pridať -->
+            <button type="button" @click="add"
+                    :disabled="!newSched.stanza || !cronValid || !!exactDuplicate()"
+                    class="btn btn-primary fw-bold shadow-sm">
+                Pridať plán
+            </button>
+        </div>
+    </div>
+
+    <!-- Zoznam plánov -->
+    <div class="card border-0 shadow-sm rounded-4 bg-white">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="m-0 fw-bold text-secondary small text-uppercase">Aktívne plány</h5>
+            <span class="badge bg-secondary">[[ schedules.length ]]</span>
+        </div>
+        <div class="card-body p-0">
+            <div v-if="schedules.length === 0 && !loadError" class="text-center text-muted py-5 small">Žiadne aktívne plány</div>
+            <table v-else-if="schedules.length" class="table table-hover mb-0 align-middle">
+                <thead class="bg-light text-uppercase small fw-bold">
+                    <tr>
+                        <th class="ps-4 py-3">Stanza</th>
+                        <th>Typ</th>
+                        <th>Cron</th>
+                        <th>Nasledujúci beh</th>
+                        <th class="pe-4 text-end">Akcia</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="sch in schedules" :key="sch.id">
+                        <td class="ps-4 fw-bold text-primary small">
+                            [[ sch.stanza ]]
+                            <span v-if="isAuto(sch)" class="badge bg-secondary ms-1 fs-xs"
+                                  title="Automatický plán — pri každom štarte sa vygeneruje znova. Zmeníš ho tak, že pre stanzu pridáš vlastný plán toho typu.">AUTO</span>
+                        </td>
+                        <td>
+                            <span :class="['badge', sch.type === 'full' ? 'bg-success' : (sch.type === 'diff' ? 'bg-warning text-dark' : 'bg-info')]">
+                                [[ sch.type.toUpperCase() ]]
+                            </span>
+                        </td>
+                        <td><code>[[ sch.cron ]]</code></td>
+                        <td class="small text-muted">[[ sch.next_run_str ]]</td>
+                        <td class="pe-4 text-end">
+                            <button v-if="!isAuto(sch)" type="button" @click="deleteSchedule(sch.id)"
+                                    class="btn btn-outline-danger btn-sm">Zmazať</button>
+                            <span v-else class="small text-muted" title="Pridaj vlastný plán tohto typu — automatický sa pri ďalšom štarte už nevytvorí.">automatický</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/scheduler.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,103 @@
+# pgBackRest Dashboard — /etc/pgbrdashboard/environment
+# (EnvironmentFile in pgbrdashboard.service). Contains secrets:
+#   sudo chown root:pgbackrest /etc/pgbrdashboard/environment
+#   sudo chmod 640 /etc/pgbrdashboard/environment
+
+# --- Required ---
+# Flask session key, e.g.: python3 -c 'import secrets; print(secrets.token_hex(32))'
+SECRET_KEY=CHANGE_ME
+
+# Token for /api/zabbix and /api/zabbix/discovery — sent by the Zabbix HTTP agent
+# in the X-Auth-Token header (?token= also works, but ends up in access logs).
+ZABBIX_API_TOKEN=CHANGE_ME
+# 0 = token only in the X-Auth-Token header (Zabbix template); 1 = also ?token= in the URL
+ZABBIX_ALLOW_QUERY_TOKEN=1
+
+# --- Active Directory login (LDAPS) ---
+# Without LDAP_URL only the local account below works. Only ldaps:// with a
+# verified certificate is supported. Separate multiple DCs with a space (tried in order).
+#LDAP_URL=ldaps://dc01.example.com:636
+#LDAP_BASE_DN=DC=example,DC=com
+# Read-only service account (user lookup and group check)
+#LDAP_BIND_DN=CN=svc-ldap,OU=ServiceAccounts,DC=example,DC=com
+# Service account password is read from a FILE (root:pgbackrest 640), not set here:
+#   sudo install -m 640 -o root -g pgbackrest /dev/null /opt/pgbrdashboard/data/ldap_bind.pass
+#   sudoedit /opt/pgbrdashboard/data/ldap_bind.pass
+#LDAP_BIND_PASSWORD_FILE=/opt/pgbrdashboard/data/ldap_bind.pass
+# Only members of this group have access (nested groups included)
+#LDAP_ADMIN_GROUP_DN=CN=pgbackrest-admins,OU=Groups,DC=example,DC=com
+# Users log in with their UPN (jan.novak@example.com); this suffix is added if '@' is missing
+#LDAP_UPN_SUFFIX=example.com
+# Internal CA certificates (issuing + root). If unset, the system CA store is used
+# (/usr/local/share/ca-certificates + update-ca-certificates).
+#LDAP_CA_FILE=/etc/pgbrdashboard/internal-ca.pem
+# How often the account is re-checked during a session (disabled / locked / removed from the group)
+#LDAP_RECHECK_S=600
+#LDAP_TIMEOUT=5
+# Session lifetime in hours
+#SESSION_LIFETIME_H=12
+
+# --- Local account (with LDAP = "break-glass" account, every use is logged) ---
+# To disable it, delete the hash file.
+DASHBOARD_USER=admin
+# The password hash is read from a FILE (not a variable — scrypt hashes contain '$').
+# The command prompts for the password, so it stays out of the shell history:
+#   /opt/pgbrdashboard/venv/bin/python -c 'import getpass; from werkzeug.security import generate_password_hash as g; print(g(getpass.getpass()))' \
+#     | sudo tee /opt/pgbrdashboard/data/dashboard_pass.hash >/dev/null
+DASHBOARD_PASSWORD_HASH_FILE=/opt/pgbrdashboard/data/dashboard_pass.hash
+
+# --- Paths ---
+PBR_REPO_PATH=/var/lib/pgbackrest
+PBR_LOG_PATH=/var/log/pgbackrest
+SCHEDULE_FILE=/opt/pgbrdashboard/data/schedules.json
+VERIFY_HISTORY_FILE=/opt/pgbrdashboard/data/verify_history.json
+PBR_VERIFY_DIR=/opt/pgbrdashboard/logs/verify
+# Service logs app.log (web) and scheduler.log, in addition to the journal. The
+# directory is created by systemd (LogsDirectory, deploy/install-logging.sh); if
+# it is missing, the app keeps running and logs to the journal only.
+#PBR_SERVICE_LOG_DIR=/var/log/pgbrdashboard
+#PGBACKREST_CONF=/etc/pgbackrest/pgbackrest.conf
+#PBR_SPOOL_PATH=/var/spool/pgbackrest
+
+# --- Scheduler ---
+# auto = the web process schedules if it gets the lock (when the
+# pgbrdashboard-scheduler service is not used); external = the web process never schedules
+#PBR_SCHEDULER=auto
+# Maximum scheduled backups / verifies running at once on the whole server (the rest wait)
+#PBR_BACKUP_PARALLEL=3
+#PBR_VERIFY_PARALLEL=2
+# Daily backup of data/ (schedules, verify history, audit) — use a different disk than the app
+#DATA_BACKUP_DIR=/var/lib/pgbackrest/pgbrdashboard-data
+#DATA_BACKUP_KEEP=30
+# Repository usage history (data/capacity.jsonl, sampled every hour)
+#CAPACITY_KEEP_DAYS=400
+
+# --- Options ---
+# 1 = every 5 min create automatic schedules for new stanzas and remove orphaned ones
+# (with 0 the UI still offers a button to do it and a banner for orphans).
+AUTO_SCHEDULE_NEW_STANZAS=0
+
+# The stanza environment (prod/test/devl/qa/ta — badge color, automatic schedules,
+# Zabbix thresholds) is read from words in the name: prod-pg01, billing_test, dev-db.
+# For another convention set a regex with a group matching p|prod, t|test,
+# d|dev|devl, q|qa or a|ta, e.g. for srvpdb01 / srvtdb01:
+#STANZA_ENV_REGEX=^srv([ptdqa])db
+
+# Session cookie over HTTPS only (the dashboard runs behind HAProxy with TLS). For a
+# direct test over http://127.0.0.1:8080 set 0, otherwise you cannot log in.
+#SESSION_COOKIE_SECURE=1
+
+# Hosts accepted in the X-Forwarded-Host header by the CSRF check (comma-separated)
+#ALLOWED_HOSTS=pgbackrest.example.com,localhost,127.0.0.1,backup.example.com
+
+# IP address(es) of the HAProxy whose X-Forwarded-For is trusted (comma-separated).
+# Without it, everyone behind HAProxy shares the same rate limits — 30 failed logins
+# from one place block logins for everybody. You can find it in the audit log: field
+# "ip" of web entries (e.g. grep -o '"ip": "[^"]*"' data/audit.jsonl | sort | uniq -c).
+# REQUIREMENT: HAProxy must always append X-Forwarded-For (`option forwardfor`
+# WITHOUT `if-none`) or overwrite it (`http-request set-header X-Forwarded-For %[src]`)
+# — the dashboard uses its last item. To verify: curl -H 'X-Forwarded-For: 1.2.3.4'
+# https://pgbackrest.example.com/login -d username=x -d password=x
+# and the audit entry must have your real IP at the end of "xff", not 1.2.3.4.
+# Correct result: "xff": "1.2.3.4,198.51.100.58", "client": "198.51.100.58".
+#TRUSTED_PROXIES=192.0.2.40

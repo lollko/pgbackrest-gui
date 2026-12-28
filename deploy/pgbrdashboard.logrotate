@@ -1,0 +1,33 @@
+# /etc/logrotate.d/pgbrdashboard — logy služieb pgBackRest Dashboardu
+#
+# Inštaluje deploy/install-logging.sh (root, 644). Ručná kontrola:
+#   sudo logrotate -d /etc/logrotate.d/pgbrdashboard
+#
+# access.log, error.log — gunicorn (pgbrdashboard.service); po rotácii ich
+#   znovu otvorí (vytvorí) master na SIGUSR1
+# app.log               — Flask app + AUDIT (web), WatchedFileHandler
+# scheduler.log         — plánovač (pgbrdashboard-scheduler.service), WatchedFileHandler
+# WatchedFileHandler si nový súbor vytvorí sám pri ďalšom zápise — signál netreba.
+# nocreate: nové súbory vytvárajú služby (UMask=0027 → 0640 pgbackrest), logrotate
+#   nesúperí s handlerom o súbor.
+# bez notifempty: rotuje sa aj prázdny súbor — keby gunicorn neprijal SIGUSR1,
+#   prázdny access.log by sa inak už nikdy nerotoval a rástol by .1.
+# `su`: adresár patrí pgbackrest (LogsDirectory) — bez neho logrotate odmietne rotovať.
+# Verify logy (/opt/pgbrdashboard/logs/verify) sem nepatria (ostávajú bez zmeny).
+/var/log/pgbrdashboard/*.log {
+    daily
+    rotate 30
+    compress
+    delaycompress
+    missingok
+    su pgbackrest pgbackrest
+    nocreate
+    sharedscripts
+    postrotate
+        # SIGUSR1 len gunicorn mastru (MainPID) — znovu otvorí access/error log.
+        # Skript beží ako root (logrotate 3.21 sa zo `su` pred skriptom vracia);
+        # kill cez MainPID funguje aj pod pgbackrest (vlastný proces).
+        pid=$(systemctl show -p MainPID --value pgbrdashboard.service 2>/dev/null)
+        [ "${pid:-0}" -gt 0 ] 2>/dev/null && kill -USR1 "$pid" || true
+    endscript
+}
