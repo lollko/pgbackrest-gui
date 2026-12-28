@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.2.5 — real logout
+
+**2026-12-28** — SECURITY, CHORE
+
+- **SECURITY** — logging out now ends the login on the server too. A copied
+  session cookie stops working, even after a restart of the web service.
+- **SECURITY** — a login lasts `SESSION_LIFETIME_H` (12 hours) from the moment of
+  login. Until now an open browser tab kept extending it.
+- **SECURITY** — changing the password of the local account ends its old logins.
+- **CHORE** — the control socket introduced in gunicorn 25.1 is turned off
+  (`app/gunicorn.conf.py`); the dashboard does not use it.
+- Everyone has to log in once after the upgrade.
+
 ## v1.2.4 — bundled frontend libraries
 
 **2026-12-28** — SECURITY

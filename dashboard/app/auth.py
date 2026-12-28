@@ -15,6 +15,7 @@ import audit
 import i18n
 import ldap_auth
 import login_guard
+import revoked_sessions
 from extensions import client_ip, failed_login, limiter, login_rate_key
 
 log = logging.getLogger('app')
@@ -69,11 +70,29 @@ def _ct_equal(a, b):
     return hmac.compare_digest(a.encode('utf-8'), b.encode('utf-8'))
 
 
+def _session_end():
+    """Čas (ts), keď session skončí: SESSION_LIFETIME_H od prihlásenia, nie od
+    poslednej požiadavky — otvorená karta by ju inak predlžovala donekonečna."""
+    return session.get('login_at', 0) + current_app.permanent_session_lifetime.total_seconds()
+
+
+def _local_hash_mark():
+    """Odtlačok hashu lokálneho hesla v session — zmena hesla ukončí staré session."""
+    key = str(current_app.secret_key).encode()
+    return hmac.new(key, DASHBOARD_PASSWORD_HASH.encode(), 'sha256').hexdigest()[:16]
+
+
+def _session_alive():
+    """Prihlásená, neodhlásená a nevypršaná (bez kontroly účtu)."""
+    return bool(session.get('authenticated') and time.time() < _session_end()
+                and not revoked_sessions.is_revoked(session.get('sid')))
+
+
 def _session_valid():
-    """Session prihlásená a účet stále platný. AD účet sa každých
-    LDAP_RECHECK_S znova overí (vypnutý / zamknutý / mimo skupiny v AD =
-    odhlásenie, nie až po vypršaní session)."""
-    if not session.get('authenticated'):
+    """Session platí a účet tiež. AD účet sa každých LDAP_RECHECK_S znova overí
+    (vypnutý / zamknutý / mimo skupiny v AD = odhlásenie, nie až po vypršaní
+    session)."""
+    if not _session_alive():
         return False
     if session.get('auth') == 'ldap':
         if not LDAP_ON:
@@ -88,8 +107,8 @@ def _session_valid():
             # (nie pri každej požiadavke — každá by čakala na timeout)
             session['checked_at'] = time.time() if ok else time.time() - ldap_auth.LDAP_RECHECK_S + 60
         return True
-    # lokálny účet (aj session spred zavedenia AD) — len kým je hash nastavený
-    return bool(DASHBOARD_PASSWORD_HASH)
+    # lokálny účet — len kým je nastavený ten istý hash ako pri prihlásení
+    return bool(DASHBOARD_PASSWORD_HASH) and session.get('hash_mark') == _local_hash_mark()
 
 
 def login_required(f):
@@ -105,7 +124,8 @@ def login_required(f):
                                           '(chyba LDAP konfigurácia aj hash hesla).'), 503,
                             {'Content-Type': 'text/plain; charset=utf-8'})
         if not _session_valid():
-            revoked = bool(session.get('authenticated'))
+            # hláška o zrušenom prístupe len pri AD účte, nie po vypršaní/odhlásení
+            revoked = session.get('auth') == 'ldap' and _session_alive()
             session.clear()
             if request.path.startswith('/api/'):
                 return jsonify({"error": "Prihlásenie je potrebné"}), 401
@@ -165,7 +185,7 @@ def _start_session(**fields):
     session.clear()
     # sid: krátke ID session v každom zázname auditu (prihlásenie -> akcie ->
     # odhlásenie sa dajú spárovať)
-    session.update(authenticated=True, sid=secrets.token_hex(4), **fields)
+    session.update(authenticated=True, sid=secrets.token_hex(8), login_at=time.time(), **fields)
     session.permanent = True
 
 
@@ -179,7 +199,8 @@ def _try_login(username, password):
             return None, None
         # break_glass v session -> príznak dostane každý záznam auditu tejto
         # session (predtým len samotné prihlásenie)
-        _start_session(auth='local', user=DASHBOARD_USER, name=DASHBOARD_USER, break_glass=LDAP_ON)
+        _start_session(auth='local', user=DASHBOARD_USER, name=DASHBOARD_USER, break_glass=LDAP_ON,
+                       hash_mark=_local_hash_mark())
         if LDAP_ON:
             log.warning("BREAK-GLASS: prihlásenie lokálnym účtom %s z %s", DASHBOARD_USER, ip)
         else:
@@ -235,9 +256,11 @@ def render_login(error=None):
 
 @bp.route('/logout')
 def logout():
-    """Zruší session, zapíše odhlásenie do auditu a vráti na prihlásenie."""
+    """Zneplatní session na serveri, zapíše odhlásenie do auditu a vráti na prihlásenie."""
     if session.get('user'):
         log.info("Odhlásenie %s", session.get('user'))
         audit.record('auth.logout', 'ok')
+    if _session_alive():
+        revoked_sessions.revoke(session['sid'], _session_end())
     session.clear()
     return redirect(url_for('auth.login_page'))

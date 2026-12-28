@@ -40,12 +40,8 @@ def _app_path(monkeypatch):
 
 
 @pytest.fixture
-def client(app_module):
-    app_module.app.config['TESTING'] = True
-    c = app_module.app.test_client()
-    with c.session_transaction() as s:
-        s.update(authenticated=True, auth='local', user='admin', name='admin')
-    return c
+def client(logged_in):
+    return logged_in
 
 
 # ---- úplnosť slovníkov ----

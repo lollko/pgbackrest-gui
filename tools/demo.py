@@ -194,10 +194,10 @@ monitoring_logic.list_pgbackrest_processes = lambda with_age=True: [
 storage_logic.shutil = SimpleNamespace(disk_usage=lambda _p: (TOTAL, USED, TOTAL - USED))
 
 import app as appmod  # noqa: E402
+import auth  # noqa: E402
 import routes_server  # noqa: E402
 import version_check  # noqa: E402
 import whatsnew  # noqa: E402
-from flask import session  # noqa: E402
 
 routes_server._read_loadavg = lambda: {'1m': 2.1, '5m': 1.8, '15m': 1.4, 'cores': 8,
                                        'pct_1m': 26.2, 'pct_5m': 22.5, 'pct_15m': 17.5}
@@ -209,7 +209,8 @@ version_check.run_version_health_checks()
 @appmod.app.before_request
 def sign_in():
     """No login in the demo."""
-    session.update(authenticated=True, user='admin', auth='local')
+    if not auth._session_valid():
+        auth._start_session(auth='local', user='admin', name='admin', hash_mark=auth._local_hash_mark())
 
 
 appmod.app.run(host='127.0.0.1', port=int(os.environ.get('PORT', '5055')), debug=False)

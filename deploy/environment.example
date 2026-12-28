@@ -34,7 +34,7 @@ ZABBIX_ALLOW_QUERY_TOKEN=0
 # How often the account is re-checked during a session (disabled / locked / removed from the group)
 #LDAP_RECHECK_S=600
 #LDAP_TIMEOUT=5
-# Session lifetime in hours
+# Login lifetime in hours, counted from the login (activity does not extend it)
 #SESSION_LIFETIME_H=12
 
 # --- Local account (with LDAP = "break-glass" account, every use is logged) ---
