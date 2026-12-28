@@ -43,7 +43,7 @@ All data in the screenshots is invented.
 - English and Slovak interface
 
 Stack: Python 3.11+, Flask 3, APScheduler, Vue 3, Bootstrap 5.3, Chart.js.
-Frontend libraries are loaded from public CDNs, so browsers need access to them.
+Frontend libraries are bundled, so browsers need no internet access.
 
 ## Try the UI locally
 
@@ -124,7 +124,7 @@ Run `bash deploy/setup-server.sh` once as root. It creates the unprivileged
 version, checks its health and rolls back on failure:
 
 ```bash
-sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.2.3.tar.gz
+sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.2.4.tar.gz
 ```
 
 ## Stanza environments
@@ -160,7 +160,7 @@ pip-compile --generate-hashes --allow-unsafe --strip-extras requirements-dev.in
 ### Release
 
 Update `dashboard/VERSION` and `CHANGELOG.md`, then push a matching tag
-(`v1.2.3`). GitHub Actions tests the installation, upgrade and rollback on a
+(`v1.2.4`). GitHub Actions tests the installation, upgrade and rollback on a
 clean machine and publishes the package.
 
 ## License

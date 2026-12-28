@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.2.4 — bundled frontend libraries
+
+**2026-12-28** — SECURITY
+
+- **SECURITY** — Vue, Bootstrap, Chart.js and the JetBrains Mono font are part of
+  the package instead of being loaded from public CDNs. The Content Security
+  Policy no longer allows any other server, and the interface works in browsers
+  without internet access. Versions are unchanged.
+
 ## v1.2.3 — dependency updates
 
 **2026-12-28** — CHORE

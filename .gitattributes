@@ -1,2 +1,5 @@
 * text=auto eol=lf
 *.tar.gz binary
+# byte-exact third-party files (hashes in vendor/README.md)
+dashboard/app/static/vendor/** -text linguist-vendored
+dashboard/app/static/vendor/README.md text eol=lf

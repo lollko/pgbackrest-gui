@@ -248,13 +248,13 @@ def healthz():
 
 # Frontend: Vue 3 (runtime kompilator sablon potrebuje 'unsafe-eval'),
 # inline <style> a style="" v sablonach ('unsafe-inline' v style-src). Skripty
-# su v static/js/ -> script-src bez 'unsafe-inline'. CDN su pripnute na presne
-# verzie so SRI hashom v base.html / index.html.
+# su v static/js/ -> script-src bez 'unsafe-inline'. Kniznice a font su v
+# static/vendor/ -> ziadny externy zdroj.
 _CSP = "; ".join([
     "default-src 'self'",
-    "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
-    "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    "script-src 'self' 'unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data:",
     "connect-src 'self'",
     "frame-ancestors 'none'",

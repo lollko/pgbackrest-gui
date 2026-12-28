@@ -3,8 +3,7 @@
 <head>
 {% include '_head.html' %}
     <title>{% block title %}pgBackRest{% endblock %}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"
-          integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+    <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
     <style>
         * { box-sizing: border-box; }
 
@@ -298,12 +297,9 @@
     <div id="app" v-cloak class="container-fluid px-4">
         {% block content %}{% endblock %}
     </div>
-    <!-- Presne verzie so SRI: predtym vue@3 z unpkg (vzdy najnovsia 3.x,
-         vyvojovy build, bez kontroly integrity). -->
-    <script src="https://cdn.jsdelivr.net/npm/vue@3.5.43/dist/vue.global.prod.js"
-            integrity="sha384-EAm39cvdifYiZjQQxCxStLasDodQMYokBrN5XPuJ7aC/JsQ4vyEUCy/+6hXpcBOW" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
+    {# Knižnice sú pribalené v static/vendor (verzie a hashe: vendor/README.md) #}
+    <script src="{{ url_for('static', filename='vendor/vue.global.prod.js') }}"></script>
+    <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
     {% if lang == 'en' %}<script src="{{ url_for('static', filename='js/i18n-en.js') }}"></script>{% endif %}
     <script src="{{ url_for('static', filename='js/common.js') }}"></script>
     {% block scripts %}{% endblock %}
