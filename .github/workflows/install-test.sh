@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# CI only: installs the package on a disposable machine, then upgrades it and
+# checks that a broken version is rolled back. Changes the system — do not run it
+# on a real server.
+set -euo pipefail
+[ "${CI:-}" = true ] || { echo "CI only"; exit 1; }
+PKG=$(readlink -f "$1")
+URL=http://127.0.0.1:8080
+W=$(mktemp -d); chmod 755 "$W"
+on_exit() {
+    local rc=$?
+    [ "$rc" -eq 0 ] || sudo journalctl -u pgbrdashboard --no-pager -n 60
+    exit "$rc"
+}
+trap on_exit EXIT
+ok() { echo "OK: $*"; }
+eq() { [ "$2" = "$3" ] || { echo "FAILED: $1 (got '$2', expected '$3')"; exit 1; }; ok "$1"; }
+
+# pgBackRest repository host with user pgbackrest
+sudo rm -rf /var/lib/pgbackrest /var/log/pgbackrest /tmp/pgbackrest
+printf '[global]\nrepo1-path=/var/lib/pgbackrest\n\n[test-pg01]\npg1-host=192.0.2.10\npg1-path=/var/lib/postgresql/17/main\n' \
+    | sudo tee /etc/pgbackrest.conf >/dev/null
+sudo install -D -m 644 /etc/pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
+
+mkdir "$W/pkg" && tar xzf "$PKG" -C "$W/pkg"
+PW=$(python3 -c 'import secrets; print(secrets.token_hex(12))')
+echo "$PW" | sudo bash "$W/pkg/deploy/install.sh"
+V=$(cat "$W/pkg/dashboard/VERSION")
+eq "installed v$V" "$(curl -s $URL/healthz)" ok
+
+login() { curl -s -o /dev/null -w '%{http_code}' --data-urlencode "username=admin" --data-urlencode "password=$1" $URL/login; }
+eq "login works" "$(login "$PW")" 302
+eq "wrong password is rejected" "$(login wrong-password)" 200
+if sudo grep -q "^[A-Z_]*=CHANGE_ME" /etc/pgbrdashboard/environment; then echo "default secrets left"; exit 1; fi
+if echo "$PW" | sudo bash "$W/pkg/deploy/install.sh" >/dev/null 2>&1; then echo "second install was not refused"; exit 1; fi
+ok "existing installation is not overwritten"
+
+sudo bash "$W/pkg/deploy/setup-server.sh" >/dev/null
+sudo install -d -m 755 /root/pgbrd
+sudo install -m 644 "$W"/pkg/deploy/* /root/pgbrd/
+sudo bash /root/pgbrd/install-scheduler.sh
+sudo bash /root/pgbrd/install-logging.sh
+sleep 3
+sudo systemctl is-active pgbrdashboard pgbrdashboard-scheduler
+ok "scheduler service and logging"
+
+pack() { echo "$1" > "$W/pkg/dashboard/VERSION"; tar czf "$W/pgbrdashboard-$1.tar.gz" -C "$W/pkg" .; }
+update() { (cd / && sudo -u pbr-deploy env PBR_DASH_HEALTH_TIMEOUT=15 /opt/pgbrdashboard/deploy.sh --update "$W/pgbrdashboard-$1.tar.gz"); }
+current() { cat /opt/pgbrdashboard/deploy/VERSION; }
+
+pack "$V.1"; update "$V.1"
+eq "upgraded version" "$(current)" "$V.1"
+eq "healthy after upgrade" "$(curl -s $URL/healthz)" ok
+
+echo 'raise RuntimeError("broken release")' >> "$W/pkg/dashboard/app/app.py"
+pack "$V.2"
+if update "$V.2"; then echo "broken version was accepted"; exit 1; fi
+eq "broken $V.2 rolled back" "$(current)" "$V.1"
+eq "healthy after rollback" "$(curl -s $URL/healthz)" ok
+eq "login after rollback" "$(login "$PW")" 302

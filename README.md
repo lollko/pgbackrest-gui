@@ -19,7 +19,7 @@ A web dashboard for monitoring and scheduling PostgreSQL backups made with
 - Local account or Active Directory (LDAPS) login, audit log, rate limiting
 - Zabbix 7.4 template with low-level discovery
 
-Stack: Python 3.11, Flask 3, APScheduler, Vue 3, Bootstrap 5.3, Chart.js.
+Stack: Python 3.11+, Flask 3, APScheduler, Vue 3, Bootstrap 5.3, Chart.js.
 Frontend libraries are loaded from public CDNs, so browsers need access to them.
 
 ## Try the UI locally
@@ -34,43 +34,30 @@ This runs without pgBackRest, so the stanza has no backups.
 
 ## Installation
 
-Requirements: Linux with systemd, Python 3.11, a working pgBackRest repository
-host with stanzas in `/etc/pgbackrest/pgbackrest.conf`. The examples assume that
-pgBackRest runs as user `pgbackrest` with home `/home/pgbackrest` and the
-repository in `/var/lib/pgbackrest`. If yours differ, change them in the unit
-files, scripts and environment file first.
+### Requirements
 
-Run from a checkout of this repository, as root:
+- Linux with systemd and Python 3.11 or newer (including the `venv` module)
+- pgBackRest installed on this host, with stanzas in `/etc/pgbackrest/pgbackrest.conf`
+- pgBackRest runs as user `pgbackrest` with home `/home/pgbackrest` and the
+  repository in `/var/lib/pgbackrest`
 
-```bash
-install -d -o pgbackrest -g pgbackrest /opt/pgbrdashboard/{app,data,logs/verify}
-# pgBackRest lock directory; must exist after every reboot before the service starts
-echo 'd /tmp/pgbackrest 0770 pgbackrest pgbackrest -' > /etc/tmpfiles.d/pgbackrest.conf
-systemd-tmpfiles --create /etc/tmpfiles.d/pgbackrest.conf
-cp -r dashboard/app/. /opt/pgbrdashboard/app/
-cp dashboard/VERSION /opt/pgbrdashboard/VERSION
-python3 -m venv /opt/pgbrdashboard/venv
-/opt/pgbrdashboard/venv/bin/pip install -r dashboard/requirements.txt
+If your user or paths differ, change them in the files under `deploy/` first. The
+installer stops if existing pgBackRest directories belong to another user.
 
-install -d /etc/pgbrdashboard
-install -m 640 -o root -g pgbackrest deploy/environment.example /etc/pgbrdashboard/environment
-```
+### Install
 
-Edit `/etc/pgbrdashboard/environment` (at least `SECRET_KEY` and
-`ZABBIX_API_TOKEN`), then create the password hash. It prompts for the password,
-so it does not end up in the shell history:
+Download the package and its `.sha256` file from
+[Releases](https://github.com/lollko/pgbackrest-gui/releases), then:
 
 ```bash
-/opt/pgbrdashboard/venv/bin/python -c 'import getpass; from werkzeug.security import generate_password_hash as g; print(g(getpass.getpass()))' > /opt/pgbrdashboard/data/dashboard_pass.hash
-chown root:pgbackrest /opt/pgbrdashboard/data/dashboard_pass.hash
-chmod 640 /opt/pgbrdashboard/data/dashboard_pass.hash
-
-install -m 644 deploy/pgbrdashboard.service /etc/systemd/system/
-install -D -m 644 deploy/pgbrdashboard-hardening.conf /etc/systemd/system/pgbrdashboard.service.d/hardening.conf
-systemctl daemon-reload
-systemctl enable --now pgbrdashboard
-curl -s http://127.0.0.1:8080/healthz
+sha256sum -c pgbrdashboard-1.0.0.tar.gz.sha256
+mkdir pgbrdashboard-1.0.0
+tar xzf pgbrdashboard-1.0.0.tar.gz -C pgbrdashboard-1.0.0
+sudo bash pgbrdashboard-1.0.0/deploy/install.sh
 ```
+
+The installer asks for the admin password, generates the secrets, installs
+everything into `/opt/pgbrdashboard` and starts the service on `127.0.0.1:8080`.
 
 Put a TLS reverse proxy in front of port 8080. Session cookies are HTTPS-only by
 default; see `SESSION_COOKIE_SECURE`, `ALLOWED_HOSTS` and `TRUSTED_PROXIES` in
@@ -81,7 +68,7 @@ common settings.
 
 By default the web process also runs the scheduler, so restarting it interrupts
 running backups. A separate service avoids that. Run the script from a directory
-owned by root and not writable by others:
+owned by root and not writable by others (paths are relative to the extracted package):
 
 ```bash
 install -d -m 755 /root/pgbrdashboard-deploy
@@ -106,9 +93,7 @@ Run `bash deploy/setup-server.sh` once as root. It creates the unprivileged
 version, checks its health and rolls back on failure:
 
 ```bash
-V=$(cat dashboard/VERSION)
-git archive --format=tar.gz -o "pgbrdashboard-$V.tar.gz" HEAD dashboard deploy CHANGELOG.md
-/opt/pgbrdashboard/deploy.sh --update "pgbrdashboard-$V.tar.gz"
+sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.0.1.tar.gz
 ```
 
 ## Stanza environments
@@ -131,6 +116,12 @@ cd dashboard
 ../.venv/bin/python -m pytest tests
 ../.venv/bin/ruff check app tests ../zabbix ../tools
 ```
+
+### Release
+
+Update `dashboard/VERSION` and `CHANGELOG.md`, then push a matching tag
+(`v1.0.1`). GitHub Actions tests the installation, upgrade and rollback on a
+clean machine and publishes the package.
 
 ## License
 

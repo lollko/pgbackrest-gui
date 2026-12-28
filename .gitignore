@@ -51,3 +51,6 @@ desktop.ini
 
 # --- Node (lint frontendu) ---
 node_modules/
+
+# --- Release packages ---
+/dist/

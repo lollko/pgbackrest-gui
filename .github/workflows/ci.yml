@@ -4,18 +4,22 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: dashboard/requirements*.txt
       - run: pip install -r dashboard/requirements-dev.txt
@@ -27,4 +31,14 @@ jobs:
       - run: bandit -q -r app -ll
         working-directory: dashboard
       - run: pip-audit -r dashboard/requirements.txt
-      - run: shellcheck -S warning deploy/*.sh
+      - run: shellcheck -S warning deploy/*.sh tools/*.sh .github/workflows/*.sh
+
+  # package -> installation, upgrade and rollback on a clean machine with systemd
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q pgbackrest python3-venv
+      - run: bash tools/build-release.sh
+      - run: bash .github/workflows/install-test.sh dist/pgbrdashboard-*.tar.gz

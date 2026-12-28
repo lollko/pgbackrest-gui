@@ -1,0 +1,31 @@
+name: Release
+
+# git tag v1.2.3 && git push origin v1.2.3   (must match dashboard/VERSION)
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches dashboard/VERSION
+        run: test "$GITHUB_REF_NAME" = "v$(cat dashboard/VERSION)"
+      - run: bash tools/build-release.sh
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v h="## $GITHUB_REF_NAME " 'index($0" ", h)==1 {p=1; next} /^## /{p=0} p' CHANGELOG.md > notes.md
+          test -s notes.md
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
