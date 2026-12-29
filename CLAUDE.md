@@ -27,7 +27,9 @@ Installation and configuration are in `README.md` and `deploy/environment.exampl
   `'self'`. When updating one, follow `static/vendor/README.md` (version, link, hash).
 - **pgBackRest is called with an argument list, never through a shell.** Check stanza
   names with `is_valid_stanza()` before using them in a command or path.
-- **Active Directory works only over `ldaps://`** with a verified certificate.
+- **Active Directory works only over `ldaps://`** with a verified certificate. Do not
+  switch to `ssl.create_default_context()`: since Python 3.13 it also rejects internal
+  CA certificates that were accepted before (for example without an AKI).
 - **Microsoft sign-in is off by default** (`OIDC_ENABLED`). Microsoft only confirms
   who the user is; access always comes from the AD group. It does not work without
   LDAP.
@@ -71,7 +73,7 @@ translations.
 
 Edit `requirements*.in`, never the generated `requirements*.txt`. Regenerate them with
 Python 3.11 using the `pip-compile` commands in `README.md`. The app supports
-Python 3.11 and 3.12; CI tests both.
+Python 3.11, 3.12 and 3.13; CI tests all three.
 
 ## Checks before a commit
 

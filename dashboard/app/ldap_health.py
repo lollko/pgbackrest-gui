@@ -32,7 +32,7 @@ def cert_not_after(url, timeout=None):
     prihlásenie: reťaz k CA + hostname; chyba = výnimka ssl/OSError."""
     u = urlsplit(url)
     host, port = u.hostname, u.port or 636
-    ctx = ssl.create_default_context(cafile=ldap_auth.LDAP_CA_FILE)
+    ctx = ldap_auth.tls_context()
     with socket.create_connection((host, port), timeout=timeout or ldap_auth.LDAP_TIMEOUT) as raw, \
             ctx.wrap_socket(raw, server_hostname=host) as tls:
         return ssl.cert_time_to_seconds(tls.getpeercert()['notAfter'])

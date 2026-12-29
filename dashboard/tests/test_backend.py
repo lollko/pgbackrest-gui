@@ -419,11 +419,11 @@ def test_backup_status_bundle_block_and_delta_lines(env):
         return (t0 + timedelta(seconds=sec)).strftime('%Y-%m-%d %H:%M:%S.000')
     lines = [
         _log_line(ts(0), '  INFO: backup command begin 2.59.1: --stanza=bnd --type=full'),
-        _log_line(ts(10), 'P02 DETAIL: backup file 192.0.2.47:/var/lib/postgresql/17/main/base/1/2 '
+        _log_line(ts(10), 'P02 DETAIL: backup file 192.0.2.11:/var/lib/postgresql/17/main/base/1/2 '
                           '(bundle 5/2537791, 50MB, 10.00%) checksum aee8672c9595cc2b98f2a8d1520cac06aa10eb0f'),
-        _log_line(ts(20), 'P03 DETAIL: match file from prior backup 192.0.2.47:/var/lib/postgresql/17/main/base/1/3 '
+        _log_line(ts(20), 'P03 DETAIL: match file from prior backup 192.0.2.11:/var/lib/postgresql/17/main/base/1/3 '
                           '(25MB, 15.00%) checksum 0123'),
-        _log_line(ts(30), 'P01 DETAIL: backup file 192.0.2.47:/var/lib/postgresql/17/main/base/1/4 '
+        _log_line(ts(30), 'P01 DETAIL: backup file 192.0.2.11:/var/lib/postgresql/17/main/base/1/4 '
                           '(bundle 1/0, 25MB->5MB, 20.00%) checksum 4567'),
     ]
     (env / 'logs' / 'bnd-backup.log').write_text(''.join(lines), encoding='utf-8')
@@ -474,7 +474,7 @@ def test_manual_plan_replaces_auto(logged_in):
 # ---------- version check (pgbackrest check každých 5 min) ----------
 @pytest.mark.parametrize(('out', 'kind'), [
     ("P00  ERROR: [124]: ProtocolError: expected value '2.59.1' for greeting key 'version' but got '2.58'", 'version_mismatch'),
-    ("ERROR: [056]: unable to find primary cluster\nremote-0 process on '192.0.2.47' terminated unexpectedly [255]: "
+    ("ERROR: [056]: unable to find primary cluster\nremote-0 process on '192.0.2.11' terminated unexpectedly [255]: "
      "hostkeys_find_by_key_hostfile: Permission denied\nHost key verification failed.", 'connection'),
     ("ERROR: [082]: WAL segment 000000010000000000000001 was not archived before the 60000ms timeout", 'other'),
 ])

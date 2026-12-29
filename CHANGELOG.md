@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.4.0 — Python 3.13
+
+**2026-12-29** — FEATURE, FIX, CHORE
+
+- **FEATURE** — Python 3.13 is tested and supported, next to 3.11 and
+  3.12.
+- **FIX** — Active Directory login works on Python 3.13 with certificates from an
+  internal CA that the stricter checks in 3.13 would reject. The CA and the host
+  name are still verified, and TLS 1.2 is now the minimum on every Python version.
+- **CHORE** — bundled libraries: Bootstrap 5.3.0 → 5.3.9, Vue 3.5.43 → 3.5.48,
+  Chart.js 4.4.1 → 4.6.4, JetBrains Mono (Fontsource) 5.2.8 → 6.0.1.
+
 ## v1.3.1 — sturdier sign-in
 
 **2026-12-29** — SECURITY, FIX

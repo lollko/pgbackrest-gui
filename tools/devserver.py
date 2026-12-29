@@ -19,7 +19,7 @@ for sub in ('logs', 'verify', 'repo'):
 with open(os.path.join(D, 'schedules.json'), 'w', encoding='utf-8') as f:
     f.write('[]')
 with open(os.path.join(D, 'pgbackrest.conf'), 'w', encoding='utf-8') as f:
-    f.write('[global]\nrepo1-path=/var/lib/pgbackrest\n\n[prod-zabbix]\npg1-host=192.0.2.47\n')
+    f.write('[global]\nrepo1-path=/var/lib/pgbackrest\n\n[prod-orders]\npg1-host=192.0.2.11\n')
 os.environ.update({
     'SECRET_KEY': 'dev', 'DASHBOARD_PASSWORD_HASH': generate_password_hash('dev'),
     'SCHEDULE_FILE': os.path.join(D, 'schedules.json'),

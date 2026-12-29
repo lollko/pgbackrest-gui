@@ -51,6 +51,15 @@ LDAP_RECHECK_S = int(_env('LDAP_RECHECK_S', '600'))
 
 ENABLED = bool(LDAP_URLS)
 
+# Protokol pre SSLContext — LDAPS tu aj v ldap_health.py. Nie
+# ssl.create_default_context: od Pythonu 3.13 zapína VERIFY_X509_STRICT a ten
+# odmietne aj certifikáty interného CA, ktoré dovtedy platili (napr. bez AKI) —
+# do dashboardu by sa neprihlásil nikto. Reťaz k CA aj hostname sa overujú ďalej.
+TLS_PROTOCOL = ssl.PROTOCOL_TLS_CLIENT
+# Šifry ako Python z Debianu (default OpenSSL). Python mimo distribúcie môže mať
+# kratší zoznam bez CBC-SHA1 a RSA výmeny kľúča — starší DC by sa nedohodol.
+TLS_CIPHERS = 'DEFAULT:@SECLEVEL=2'
+
 # userAccountControl / msDS-User-Account-Control-Computed bity
 _UAC_DISABLED = 0x2
 _UAC_LOCKOUT = 0x10
@@ -114,6 +123,18 @@ def _active_admin_filter(extra):
 
 
 # --- ldap3 (izolované, v testoch sa nahrádza) ---
+def tls_context():
+    """Kontext pre vlastné TLS spojenie s DC — overuje rovnako ako _bind()."""
+    ctx = ssl.SSLContext(TLS_PROTOCOL)          # CERT_REQUIRED + check_hostname
+    ctx.set_ciphers(TLS_CIPHERS)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    if LDAP_CA_FILE:
+        ctx.load_verify_locations(LDAP_CA_FILE)
+    else:
+        ctx.load_default_certs()
+    return ctx
+
+
 def _bind(user, password):
     """Bind k prvému dostupnému DC -> (Connection alebo None pri zlých
     prihlasovacích údajoch). LdapUnavailable, keď nie je dostupný žiadny DC.
@@ -124,9 +145,10 @@ def _bind(user, password):
     """
     from ldap3 import Connection, Server, Tls  # noqa: PLC0415 -- ldap3 len keď je LDAP zapnuté
     from ldap3.core.exceptions import LDAPException  # noqa: PLC0415
-    # bez version= -> ssl.create_default_context (TLS 1.2+); hostname certifikátu
-    # overí ldap3 po handshake (check_hostname), CERT_REQUIRED = overená reťaz k CA
-    tls = Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=LDAP_CA_FILE)
+    # TLS 1.2+ (Python z Debianu 12 by pustil aj 1.0); hostname certifikátu overí ldap3 po handshake
+    # (check_hostname), CERT_REQUIRED = overená reťaz k CA
+    tls = Tls(validate=ssl.CERT_REQUIRED, version=TLS_PROTOCOL, ciphers=TLS_CIPHERS, ca_certs_file=LDAP_CA_FILE,
+              ssl_options=[ssl.OP_NO_TLSv1, ssl.OP_NO_TLSv1_1])
     errors = []
     for url in LDAP_URLS:
         try:
