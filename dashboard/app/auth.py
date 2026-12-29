@@ -4,6 +4,7 @@ import functools
 import hmac
 import logging
 import os
+import re
 import secrets
 import time
 from urllib.parse import urlsplit
@@ -172,8 +173,10 @@ def zabbix_token_required(f):
 
 def safe_next(target):
     """Len relativna cesta v ramci appky. Predtym stacilo startswith('/'),
-    takze //evil.example (protocol-relative URL) presmeroval na cudziu domenu."""
-    if not target or not target.startswith('/') or target.startswith(('//', '/\\')):
+    takze //evil.example (protocol-relative URL) presmeroval na cudziu domenu.
+    Riadiace znaky do hlavicky Location nepatria (redirect by spadol)."""
+    if not target or not target.startswith('/') or target.startswith(('//', '/\\')) \
+            or re.search(r'[\x00-\x1f\x7f-\x9f]', target):
         return url_for('index')
     parts = urlsplit(target)
     if parts.scheme or parts.netloc:
@@ -291,6 +294,7 @@ def _sso_failed(kind):
 
 
 @bp.route('/oidc/start')
+@limiter.limit('20 per minute', key_func=client_ip)
 def oidc_start():
     """Presmeruje na prihlásenie u Microsoftu."""
     if not sso_on():
@@ -308,6 +312,7 @@ def oidc_start():
 
 
 @bp.route('/oidc/callback')
+@limiter.limit('20 per minute', key_func=client_ip)
 def oidc_callback():
     """Návrat od Microsoftu: overí totožnosť, prístup dá členstvo v AD skupine.
     Session je rovnaká ako pri AD hesle vrátane priebežnej kontroly účtu."""
@@ -321,7 +326,10 @@ def oidc_callback():
     except oidc_client.OidcError as e:
         log.warning("SSO: prihlásenie z %s zlyhalo (%s): %s", client_ip(), e.kind, e)
         if e.kind != 'state':          # state = stará karta alebo cudzí odkaz, nie pokus o prihlásenie
-            audit.record('auth.login', 'denied', user='', auth='ldap', method='microsoft', message=str(e))
+            # totožnosť nie je overená: len journal (inak by sa dal zaplaviť audit.jsonl) a nie
+            # login_guard — ten ráta hádanie hesiel, cudzí by vyvolal falošný alarm v Zabbixe
+            audit.record('auth.login', 'denied', user='', auth='ldap', method='microsoft', message=str(e),
+                         to_file=False)
         return _sso_failed(e.kind)
     try:
         who = ldap_auth.authenticate_sso(upn)
@@ -344,10 +352,9 @@ def oidc_callback():
 @bp.route('/logout')
 def logout():
     """Zneplatní session na serveri, zapíše odhlásenie do auditu a vráti na prihlásenie."""
-    if session.get('user'):
+    if _session_alive():               # nie stará, už odhlásená cookie
         log.info("Odhlásenie %s", session.get('user'))
         audit.record('auth.logout', 'ok')
-    if _session_alive():
         revoked_sessions.revoke(session['sid'], _session_end())
     session.clear()
     return redirect(url_for('auth.login_page'))

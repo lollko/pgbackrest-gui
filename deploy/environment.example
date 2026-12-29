@@ -31,7 +31,7 @@ ZABBIX_ALLOW_QUERY_TOKEN=0
 # Internal CA certificates (issuing + root). If unset, the system CA store is used
 # (/usr/local/share/ca-certificates + update-ca-certificates).
 #LDAP_CA_FILE=/etc/pgbrdashboard/internal-ca.pem
-# How often the account is re-checked during a session (disabled / locked / removed from the group)
+# How often the account is re-checked during a session (disabled / expired / locked / removed from the group)
 #LDAP_RECHECK_S=600
 #LDAP_TIMEOUT=5
 # "Sign in with Microsoft" (Entra ID) is off by default. It has its own file, see

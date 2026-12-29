@@ -1,5 +1,6 @@
 """Koniec session: odhlásenie, vypršanie, zmena lokálneho hesla."""
 import importlib
+import json
 import time
 
 import pytest
@@ -73,3 +74,26 @@ def test_failed_write_still_revokes(rs, monkeypatch, tmp_path):
     monkeypatch.setattr(rs, 'REVOKED_FILE', str(tmp_path / 'niet' / 'r.json'))
     rs.revoke('x', time.time() + 60)
     assert rs.is_revoked('x')
+
+
+def test_logout_with_dead_cookie_is_not_audited(app_module, logged_in, rs, monkeypatch, tmp_path):
+    audit = importlib.import_module('audit')
+    monkeypatch.setattr(audit, 'AUDIT_FILE', str(tmp_path / 'audit.jsonl'))
+    cookie = logged_in.get_cookie('session').value
+    logged_in.get('/logout')
+    for _ in range(3):
+        c = app_module.app.test_client()
+        c.set_cookie('session', cookie)
+        assert c.get('/logout').headers['Location'] == '/login'
+    entries = [json.loads(x) for x in (tmp_path / 'audit.jsonl').read_text(encoding='utf-8').splitlines()]
+    assert [x['action'] for x in entries] == ['auth.logout']
+
+
+def test_bad_values_in_file_do_not_break_logout(rs, stolen, logged_in, monkeypatch, tmp_path):
+    until = int(time.time()) + 600
+    (tmp_path / 'revoked.json').write_text(json.dumps({'a': 'x', 'b': None, 'c': [1], 'ok': until}), encoding='utf-8')
+    monkeypatch.setitem(rs._state, 'revoked', None)
+    assert logged_in.get('/logout').status_code == 302
+    assert stolen() == 401 and rs.is_revoked('ok')
+    saved = json.loads((tmp_path / 'revoked.json').read_text(encoding='utf-8'))
+    assert len(saved) == 2 and saved['ok'] == until

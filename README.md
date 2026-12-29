@@ -75,10 +75,10 @@ Download the package and its `.sha256` file from
 [Releases](https://github.com/lollko/pgbackrest-gui/releases), then:
 
 ```bash
-sha256sum -c pgbrdashboard-1.3.0.tar.gz.sha256
-mkdir pgbrdashboard-1.3.0
-tar xzf pgbrdashboard-1.3.0.tar.gz -C pgbrdashboard-1.3.0
-sudo bash pgbrdashboard-1.3.0/deploy/install.sh
+sha256sum -c pgbrdashboard-1.3.1.tar.gz.sha256
+mkdir pgbrdashboard-1.3.1
+tar xzf pgbrdashboard-1.3.1.tar.gz -C pgbrdashboard-1.3.1
+sudo bash pgbrdashboard-1.3.1/deploy/install.sh
 ```
 
 The installer asks for the admin password, generates the secrets, installs
@@ -133,7 +133,7 @@ Run `bash deploy/setup-server.sh` once as root. It creates the unprivileged
 version, checks its health and rolls back on failure:
 
 ```bash
-sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.3.0.tar.gz
+sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.3.1.tar.gz
 ```
 
 ## Stanza environments
@@ -169,7 +169,7 @@ pip-compile --generate-hashes --allow-unsafe --strip-extras requirements-dev.in
 ### Release
 
 Update `dashboard/VERSION` and `CHANGELOG.md`, then push a matching tag
-(`v1.3.0`). GitHub Actions tests the installation, upgrade and rollback on a
+(`v1.3.1`). GitHub Actions tests the installation, upgrade and rollback on a
 clean machine and publishes the package.
 
 ## License

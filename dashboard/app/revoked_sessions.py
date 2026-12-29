@@ -21,7 +21,9 @@ _state = {'revoked': None}   # None = súbor ešte nenačítaný
 def _load():
     from scheduler_logic import _load_json  # noqa: PLC0415 -- cyklický import
     if _state['revoked'] is None:
-        _state['revoked'] = _load_json(REVOKED_FILE, dict)
+        # čas, ktorý nie je číslo (poškodený súbor), by zhodil každé odhlásenie
+        _state['revoked'] = {s: t for s, t in _load_json(REVOKED_FILE, dict).items()
+                             if isinstance(t, (int, float))}
     return _state['revoked']
 
 

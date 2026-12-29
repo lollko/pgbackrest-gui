@@ -1,6 +1,8 @@
 """AD prihlásenie (ldap_auth + auth) bez skutočného AD — _service_search a
 _user_bind sú nahradené falošným adresárom."""
+import re
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -10,10 +12,25 @@ GROUP = 'CN=admins,OU=Groups,DC=corp,DC=example'
 DN = 'CN=Jan Novak,OU=Users,DC=corp,DC=example'
 
 
+NEVER = 2**63 - 1
+
+
+def filetime(**delta):
+    """Teraz + delta v tvare accountExpires (100 ns od 1601-01-01 UTC)."""
+    since = datetime.now(UTC) + timedelta(**delta) - datetime(1601, 1, 1, tzinfo=UTC)
+    return since // timedelta(microseconds=1) * 10
+
+
+def not_expired(flt, expires):
+    """Vyhodnotí podmienku accountExpires z filtra ako AD; filter bez nej prejde každý."""
+    m = re.search(r'\(\|\(!\(accountExpires=\*\)\)\(accountExpires=0\)\(accountExpires>=(\d+)\)\)', flt)
+    return not m or expires is None or expires == 0 or expires >= int(m[1])
+
+
 class FakeAD:
     def __init__(self):
         self.users = {'jan.novak@example.com': {'dn': DN, 'pw': 'ad-heslo', 'admin': True,
-                                                   'disabled': False, 'computed': 0}}
+                                                   'disabled': False, 'computed': 0, 'expires': None}}
         self.down = False
         self.searches = []
         self.binds = []
@@ -30,6 +47,8 @@ class FakeAD:
             if scope == 'subtree' and f'(userPrincipalName={upn})' not in flt:
                 continue
             if not u['admin'] or u['disabled'] or GROUP not in flt:
+                continue
+            if not not_expired(flt, u['expires']):
                 continue
             out.append({'dn': u['dn'], 'attributes': {'displayName': 'Ján Novák',
                                                       'msDS-User-Account-Control-Computed': u['computed']}})
@@ -99,6 +118,29 @@ def test_ad_login_not_in_group_or_disabled(client, ad):
     ad.users['jan.novak@example.com'].update(admin=True, disabled=True)
     assert client.post('/login', data={'username': 'jan.novak', 'password': 'ad-heslo'}).status_code == 200
     assert ad.binds == []                       # heslo sa neoveruje, kým účet nie je aktívny admin
+
+
+@pytest.mark.parametrize('expires,ok', [
+    (lambda: filetime(minutes=-1), False), (lambda: filetime(days=-400), False),
+    (lambda: filetime(minutes=1), True), (lambda: 0, True), (lambda: NEVER, True), (lambda: None, True)],
+    ids=['minuta-po', 'rok-po', 'minuta-pred', 'nula', 'nikdy', 'chyba'])
+def test_account_expiry(ad, expires, ok):
+    import ldap_auth
+    ad.users['jan.novak@example.com']['expires'] = expires()
+    assert bool(ldap_auth.authenticate('jan.novak', 'ad-heslo')) is ok
+    assert bool(ldap_auth.authenticate_sso('jan.novak@example.com')) is ok
+    assert ldap_auth.still_allowed(DN) is ok
+
+
+def test_account_expiring_during_session_logs_out(client, ad, monkeypatch):
+    """Čas vo filtri sa počíta pri každej kontrole, nie pri štarte webu."""
+    import ldap_auth
+    ad.users['jan.novak@example.com']['expires'] = filetime(minutes=30)
+    client.post('/login', data={'username': 'jan.novak', 'password': 'ad-heslo'})
+    assert client.get('/api/schedules').status_code == 200
+    real = time.time
+    monkeypatch.setattr(ldap_auth.time, 'time', lambda: real() + 3600)
+    assert client.get('/api/schedules').status_code == 401
 
 
 def test_ad_revocation_logs_out(client, ad, monkeypatch):

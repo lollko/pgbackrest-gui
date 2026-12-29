@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.3.1 — sturdier sign-in
+
+**2026-12-29** — SECURITY, FIX
+
+- **SECURITY** — an Active Directory account past its expiry date (*Account
+  expires*) can no longer log in, with a password or with Microsoft. A session
+  that is already open ends at the next account check (`LDAP_RECHECK_S`,
+  10 minutes by default).
+- **SECURITY** — sign-in with Microsoft is limited to 20 requests per minute from
+  one address. Attempts that fail before the user is identified go to `app.log`
+  and the journal only, so they cannot flood the Audit page.
+- **FIX** — a Microsoft outage no longer blocks the whole dashboard. At most
+  3 requests wait for Microsoft at a time; further sign-ins are offered the
+  username and password form right away.
+- **FIX** — a damaged address or cookie during sign-in ends with a clear message
+  instead of error 500. A damaged list of ended logins no longer breaks logout.
+- **FIX** — a logout is written to the audit log once, not again for an old
+  cookie. The warning about an unreadable `oidc.env` is logged once, not each time
+  the login page opens.
+
 ## v1.3.0 — sign in with Microsoft
 
 **2026-12-29** — FEATURE

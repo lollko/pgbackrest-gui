@@ -4,15 +4,19 @@ import base64
 import hashlib
 import json
 import os
+import threading
 import time
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import jwt
 import pytest
+import requests
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from conftest import APP_DIR
 from test_ldap import DN, ad  # noqa: F401 -- fixture
+from test_login_guard import limiter_on  # noqa: F401 -- fixture
 
 TENANT = '11111111-2222-3333-4444-555555555555'
 CLIENT = 'aaaaaaaa-0000-0000-0000-000000000001'
@@ -54,6 +58,7 @@ def entra(ad, monkeypatch, tmp_path):  # noqa: F811
     fake.ad = ad
     fake.file = tmp_path / 'oidc.env'
     fake.conf()
+    fake.real_http = oidc_client._http
     for name, value in {'OIDC_CONFIG_FILE': str(fake.file), '_http': fake.http, '_cache': {}}.items():
         monkeypatch.setattr(oidc_client, name, value)
     return fake
@@ -113,8 +118,9 @@ def test_config_change_without_restart(client, entra):
     assert not shown()
 
 
-def test_state_goes_to_service_log(entra, caplog):
+def test_state_goes_to_service_log(entra, caplog, monkeypatch):
     import oidc_client
+    monkeypatch.setitem(oidc_client._state, 'logged', None)
     for conf, text in (({}, 'zapnuté'), ({'CLIENT_SECRET': ''}, 'OIDC_CLIENT_SECRET'), ({'ENABLED': '0'}, 'vypnuté')):
         caplog.clear()
         entra.conf(**conf)
@@ -204,3 +210,132 @@ def test_error_text_is_ours(client):
     assert '<b>x</b>' not in html and 'nepodarilo overiť' in html
     client.set_cookie('pbr_lang', 'en')
     assert 'has no access' in client.get('/login?sso=denied').get_data(as_text=True)
+
+
+@pytest.fixture
+def wire(entra, monkeypatch):
+    """Skutočný oidc_client._http nad falošnou knižnicou requests; down = výpadok Microsoftu."""
+    import oidc_client
+    net = SimpleNamespace(down=False, release=threading.Event(), timeouts=[])
+
+    def request(method, url, data=None, timeout=None, **_kw):
+        net.timeouts.append(timeout)
+        if net.down:
+            net.release.wait(5)
+            raise requests.ConnectTimeout('timeout')
+        status, body = entra.http(method, url, data)
+        return SimpleNamespace(status_code=status, json=lambda: body)
+    monkeypatch.setattr(oidc_client, '_http', entra.real_http)
+    monkeypatch.setattr(oidc_client.requests, 'request', request)
+    yield net
+    net.release.set()
+
+
+def test_outage_does_not_take_all_threads(client, app_module, entra, wire):
+    def start():
+        r = app_module.app.test_client().get('/oidc/start', base_url='https://localhost')
+        results.append(r.headers['Location'])
+    results, wire.down = [], True
+    threads = [threading.Thread(target=start) for _ in range(3)]
+    for t in threads:
+        t.start()
+    deadline = time.monotonic() + 5
+    while len(wire.timeouts) < 3 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    for _ in range(5):                             # ďalší nečakajú a k Microsoftu nejdú
+        assert client.get('/oidc/start').headers['Location'] == '/login?sso=unavailable'
+    assert wire.timeouts == [(3, 10)] * 3 and results == []
+    wire.release.set()
+    for t in threads:
+        t.join()
+    assert results == ['/login?sso=unavailable'] * 3
+    wire.down = False                              # miesta sa uvoľnili aj po výnimke
+    assert sso(client, entra) == '/' and logged(client)
+
+
+def test_slot_released_after_every_failure(client, entra, wire):
+    wire.down = True
+    wire.release.set()
+    for _ in range(5):
+        client.get('/oidc/start')
+    assert len(wire.timeouts) == 5                 # každý pokus dostal miesto
+    wire.down = False
+    assert sso(client, entra) == '/'
+
+
+@pytest.mark.usefixtures('entra')
+@pytest.mark.parametrize('path', ['/oidc/start', '/oidc/callback'])
+def test_rate_limit_shows_login_page(client, limiter_on, monkeypatch, tmp_path, path):  # noqa: F811
+    import audit
+    import login_guard
+    monkeypatch.setattr(audit, 'AUDIT_FILE', str(tmp_path / 'audit.jsonl'))
+    login_guard.reset()
+    codes = [client.get(path).status_code for _ in range(21)]
+    assert codes == [302] * 20 + [429]
+    r = client.get(path)
+    assert r.mimetype == 'text/html' and r.headers['Retry-After'] == '60'
+    page = r.get_data(as_text=True)
+    assert 'Príliš veľa požiadaviek' in page and 'name="password"' in page
+    assert client.get(path, environ_overrides={'REMOTE_ADDR': '10.9.9.9'}).status_code == 302    # iný klient
+    assert not (tmp_path / 'audit.jsonl').exists()
+    assert login_guard.counts() == {'login_failed_5m': 0, 'login_blocked_5m': 0}
+
+
+def test_unverified_failure_only_in_journal(client, entra, monkeypatch, tmp_path):
+    import audit
+    import login_guard
+    monkeypatch.setattr(audit, 'AUDIT_FILE', str(tmp_path / 'audit.jsonl'))
+    lines = []
+    monkeypatch.setattr(audit.log, 'info', lambda _fmt, line: lines.append(json.loads(line)))
+    login_guard.reset()
+    sso(client, entra, error='access_denied')
+    assert [(x['action'], x['result']) for x in lines] == [('auth.login', 'denied')]
+    assert not (tmp_path / 'audit.jsonl').exists() and login_guard.counts()['login_failed_5m'] == 0
+    entra.ad.users[UPN]['admin'] = False           # totožnosť overená, bez prístupu -> aj do súboru
+    sso(client, entra)
+    assert json.loads((tmp_path / 'audit.jsonl').read_text(encoding='utf-8'))['user'] == UPN
+
+
+def flow_cookie(**kv):
+    flow = {'state': 's', 'nonce': 'n', 'verifier': 'v', 'next': '/', **kv}
+    return base64.urlsafe_b64encode(json.dumps(flow).encode()).decode()
+
+
+@pytest.mark.parametrize('cookie,state', [
+    (flow_cookie(state='\ud800'), 's'), (flow_cookie(nonce='\ud800'), 's'), (flow_cookie(verifier='\ud800'), 's'),
+    (flow_cookie(state='š'), 'š'),
+    (base64.urlsafe_b64encode(b'[' * 6000).decode(), 's'),
+    (flow_cookie(), 'š'), (flow_cookie(), '\x00\x85'), (flow_cookie(), b'\xed\xa0\x80\xff'),
+], ids=['state', 'nonce', 'verifier', 'diakritika', 'vnoreny-json', 'url-s', 'url-riadiace', 'url-bajty'])
+def test_odd_input_is_state_error(client, entra, cookie, state):
+    client.set_cookie('__Host-oidc_flow', cookie, secure=True)
+    r = client.get('/oidc/callback', query_string={'code': 'k', 'state': state}, base_url='https://localhost')
+    assert r.status_code == 302 and r.headers['Location'] == '/login?sso=state'
+    assert entra.posts == []
+
+
+@pytest.mark.parametrize('target', ['/a\nb', '/a\r\nX: y', '/\t/evil.example', '/a\x00', '/a\x7f', '/a\x85'])
+def test_next_with_control_chars(client, entra, target):
+    assert sso(client, entra, target) == '/'
+
+
+def test_error_detail_has_no_control_chars():
+    import oidc_client
+    assert str(oidc_client.OidcError('token', 'a\x1b[31m\x7f\x85\x9b31mb\nc')) == 'a [31m 31mb c'
+
+
+def test_unreadable_config_logged_once(client, entra, caplog, monkeypatch):
+    import oidc_client
+    monkeypatch.setitem(oidc_client._state, 'unreadable', None)
+
+    def warnings():
+        caplog.clear()
+        for _ in range(3):
+            assert client.get('/login').status_code == 200
+        return caplog.text.count('nepodarilo sa načítať')
+    entra.file.write_bytes(b'OIDC_CLIENT_ID=\xff\n')
+    assert (warnings(), warnings()) == (1, 0)
+    entra.conf()
+    assert warnings() == 0 and oidc_client.active(True)
+    entra.file.write_bytes(b'OIDC_CLIENT_ID=\xff\n')
+    assert (warnings(), warnings()) == (1, 0)

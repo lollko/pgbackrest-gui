@@ -110,7 +110,7 @@ def ratelimit_handler(_e):
         login_guard.blocked(request.form.get('username', ''))
     # prihlasovací formulár dostane HTML stránku, nie surový JSON;
     # limity prihlásenia sú „za minútu“ -> Retry-After 60
-    if request.endpoint == 'auth.login_page':
+    if request.endpoint in ('auth.login_page', 'auth.oidc_start', 'auth.oidc_callback'):
         # GET narazí len na predvolený limit (200/min) — tam nejde o zlé heslá
         error = ('Príliš veľa neúspešných pokusov o prihlásenie — skús to znova o minútu.'
                  if request.method == 'POST' else 'Príliš veľa požiadaviek — skús to znova o minútu.')

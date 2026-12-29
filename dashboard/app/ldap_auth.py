@@ -2,14 +2,15 @@
 
 Postup pri prihlásení:
   1. servisný účet (LDAP_BIND_DN) nájde používateľa podľa UPN — v tom istom
-     filtri musí byť aktívny (nie vypnutý) a členom LDAP_ADMIN_GROUP_DN
-     (aj cez vnorené skupiny, LDAP_MATCHING_RULE_IN_CHAIN);
+     filtri musí byť aktívny (nie vypnutý ani po dátume platnosti) a členom
+     LDAP_ADMIN_GROUP_DN (aj cez vnorené skupiny, LDAP_MATCHING_RULE_IN_CHAIN);
   2. bind pod DN používateľa s jeho heslom — heslo overí AD (zamknutý účet,
      expirované heslo, zlé heslo = bind zlyhá).
 
 Počas session sa každých LDAP_RECHECK_S (default 10 min) znova overí, či je
-účet stále aktívny, nezamknutý a v skupine — vypnutie/zamknutie v AD
-odhlási používateľa aj z dashboardu, nie až po vypršaní session.
+účet stále aktívny, nezamknutý a v skupine — vypnutie, zamknutie alebo
+uplynutie platnosti účtu v AD odhlási používateľa aj z dashboardu, nie až po
+vypršaní session.
 
 Len LDAPS s overeným certifikátom (plain LDAP by posielal heslá čitateľne).
 """
@@ -54,6 +55,7 @@ ENABLED = bool(LDAP_URLS)
 _UAC_DISABLED = 0x2
 _UAC_LOCKOUT = 0x10
 _UAC_PASSWORD_EXPIRED = 0x800000
+_FILETIME_EPOCH_S = 11644473600                # 1601-01-01 -> 1970-01-01 (accountExpires)
 _IN_CHAIN = '1.2.840.113556.1.4.1941'          # LDAP_MATCHING_RULE_IN_CHAIN (vnorené skupiny)
 _BIT_AND = '1.2.840.113556.1.4.803'            # LDAP_MATCHING_RULE_BIT_AND
 
@@ -101,11 +103,14 @@ def normalize_username(username):
 
 def _active_admin_filter(extra):
     """LDAP filter: osoba, člen admin skupiny (aj vnorene) a účet nie je
-    vypnutý; extra = ďalšia podmienka (napr. UPN).
+    vypnutý ani po dátume platnosti; extra = ďalšia podmienka (napr. UPN).
     """
+    # accountExpires: FILETIME (100 ns od roku 1601); chýba, 0 alebo 2^63-1 = nikdy
+    now = (int(time.time()) + _FILETIME_EPOCH_S) * 10**7
     return (f'(&(objectCategory=person)(objectClass=user){extra}'
             f'(memberOf:{_IN_CHAIN}:={escape_filter(LDAP_ADMIN_GROUP_DN)})'
-            f'(!(userAccountControl:{_BIT_AND}:={_UAC_DISABLED})))')
+            f'(!(userAccountControl:{_BIT_AND}:={_UAC_DISABLED}))'
+            f'(|(!(accountExpires=*))(accountExpires=0)(accountExpires>={now})))')
 
 
 # --- ldap3 (izolované, v testoch sa nahrádza) ---
@@ -168,7 +173,7 @@ def _find_member(upn):
     """Aktívny člen skupiny podľa UPN -> dict(user, dn, name), inak None."""
     found = _service_search(LDAP_BASE_DN, _active_admin_filter(f'(userPrincipalName={escape_filter(upn)})'),
                             'subtree', ['displayName', 'sAMAccountName'])
-    if len(found) != 1:                    # neexistuje / vypnutý / nie je admin (neprezrádzame ktoré)
+    if len(found) != 1:                    # neexistuje / vypnutý / po platnosti / nie je admin (neprezrádzame ktoré)
         return None
     attrs = found[0]['attributes']
     name = attrs.get('displayName') or attrs.get('sAMAccountName') or upn
@@ -202,7 +207,7 @@ def authenticate_sso(upn):
 
 
 def still_allowed(dn):
-    """Účet stále aktívny, nezamknutý, s platným heslom a v skupine?
+    """Účet stále aktívny, v platnosti, nezamknutý, s platným heslom a v skupine?
     True / False; None = AD nedostupné (rozhodne volajúci)."""
     try:
         # base scope: msDS-User-Account-Control-Computed (zámok, expirované

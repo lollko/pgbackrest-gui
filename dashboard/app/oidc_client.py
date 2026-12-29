@@ -39,7 +39,7 @@ log = logging.getLogger('app')
 
 AUTHORITY = "https://login.microsoftonline.com"
 OIDC_CONFIG_FILE = os.environ.get("OIDC_CONFIG_FILE", "/etc/pgbrdashboard/oidc.env").strip()
-OIDC_TIMEOUT = 15
+OIDC_TIMEOUT = (3, 10)          # s: spojenie, odpoveď
 
 FLOW_COOKIE = "__Host-oidc_flow"
 FLOW_TTL_S = 600                 # toľko má človek na prihlásenie u Microsoftu
@@ -47,7 +47,11 @@ _CACHE_TTL_S = 6 * 3600          # metadata a kľúče tenantu (menia sa zriedka
 _GUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 
 _lock = threading.Lock()
-_state = {"conf": (None, None), "logged": None}      # (podpis súboru, Config); naposledy zalogovaný stav
+# na Microsoft čaká naraz najviac toľko vlákien webu — jeho výpadok nesmie zastaviť
+# celú appku; ostatní dostanú hneď "unavailable"
+_slots = threading.BoundedSemaphore(3)
+# (podpis súboru, Config); naposledy zalogovaný stav; naposledy zalogovaná chyba čítania
+_state = {"conf": (None, None), "logged": None, "unreadable": None}
 _cache = {}                      # url -> (kedy, dokument)
 
 # najčastejšie chyby Entra -> čo s nimi (len do logu)
@@ -67,7 +71,7 @@ class OidcError(Exception):
     text výnimky je podrobnosť do logu, do prehliadača nejde."""
 
     def __init__(self, kind, detail):
-        super().__init__(re.sub(r"[\x00-\x1f\x7f]+", " ", str(detail))[:400])
+        super().__init__(re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", str(detail))[:400])
         self.kind = kind
 
 
@@ -89,20 +93,29 @@ class Config(NamedTuple):
 
 
 def cfg():
-    """Aktuálna konfigurácia; súbor sa číta znova, len keď sa zmenil."""
+    """Aktuálna konfigurácia. Nečitateľný súbor = vypnuté, do logu ide raz pri zmene."""
+    problem = None
     try:
-        st = os.stat(OIDC_CONFIG_FILE)
-        sig = (OIDC_CONFIG_FILE, st.st_ino, st.st_mtime_ns, st.st_size)
-        known, conf = _state["conf"]
-        if known == sig:
-            return conf
-        with open(OIDC_CONFIG_FILE, encoding="utf-8") as f:
-            pairs = dict(line.strip().split("=", 1) for line in f if line.startswith("OIDC_") and "=" in line)
+        conf = _read_cfg()
     except FileNotFoundError:
-        return Config()
+        conf = Config()
     except (OSError, ValueError) as e:
-        log.warning("SSO: nepodarilo sa načítať %s: %s", OIDC_CONFIG_FILE, type(e).__name__)
-        return Config()
+        conf, problem = Config(), type(e).__name__
+    if problem and problem != _state["unreadable"]:
+        log.warning("SSO: nepodarilo sa načítať %s: %s", OIDC_CONFIG_FILE, problem)
+    _state["unreadable"] = problem
+    return conf
+
+
+def _read_cfg():
+    """Súbor sa číta znova, len keď sa zmenil."""
+    st = os.stat(OIDC_CONFIG_FILE)
+    sig = (OIDC_CONFIG_FILE, st.st_ino, st.st_mtime_ns, st.st_size)
+    known, conf = _state["conf"]
+    if known == sig:
+        return conf
+    with open(OIDC_CONFIG_FILE, encoding="utf-8") as f:
+        pairs = dict(line.strip().split("=", 1) for line in f if line.startswith("OIDC_") and "=" in line)
     values = {k: pairs.get("OIDC_" + k.upper(), "").strip().strip("\"'") for k in Config._fields}
     values["tenant_id"] = values["tenant_id"].lower()
     conf = Config(**values)
@@ -153,13 +166,17 @@ def start_url():
 
 # --- sieť (izolované, v testoch sa nahrádza) ---
 def _http(method, url, data=None):
-    """-> (HTTP status, JSON dict). Nedostupné / nie JSON = OidcError."""
+    """-> (HTTP status, JSON dict). Nedostupné / nie JSON / obsadené = OidcError."""
+    if not _slots.acquire(blocking=False):
+        raise OidcError("unavailable", f"{urlsplit(url).netloc}: priveľa súbežných požiadaviek")
     try:
         r = requests.request(method, url, data=data, timeout=OIDC_TIMEOUT, allow_redirects=False,
                              proxies={"https": cfg().proxy} if cfg().proxy else None)
         body = r.json()
     except (requests.RequestException, ValueError) as e:
         raise OidcError("unavailable", f"{urlsplit(url).netloc}: {type(e).__name__}: {e}") from e
+    finally:
+        _slots.release()
     if not isinstance(body, dict):
         raise OidcError("unavailable", f"{urlsplit(url).netloc}: neočakávaná odpoveď")
     return r.status_code, body
@@ -220,9 +237,10 @@ def begin(next_url=""):
 def _read_flow(cookie):
     try:
         flow = json.loads(base64.urlsafe_b64decode(cookie + "=" * (-len(cookie) % 4)))
-        if all(isinstance(flow[k], str) for k in ("state", "nonce", "verifier", "next")) and flow["nonce"]:
+        if (all(isinstance(flow[k], str) for k in ("state", "nonce", "verifier", "next")) and flow["nonce"]
+                and all(flow[k].isascii() for k in ("state", "nonce", "verifier"))):
             return flow
-    except (ValueError, KeyError, TypeError, binascii.Error):
+    except (ValueError, KeyError, TypeError, RecursionError, binascii.Error):
         pass
     raise OidcError("state", "chýbajúca alebo poškodená cookie prihlásenia")
 
@@ -230,7 +248,7 @@ def _read_flow(cookie):
 def complete(cookie, state, code, error="", error_description=""):
     """Návrat od Microsoftu -> (UPN malými písmenami, next_url). Inak OidcError."""
     flow = _read_flow(cookie or "")
-    if not state or not hmac.compare_digest(flow["state"].encode(), state.encode()):
+    if not state or not state.isascii() or not hmac.compare_digest(flow["state"], state):
         raise OidcError("state", "state sa nezhoduje s cookie")
     if error:                              # zrušené človekom, nepridelený účet, Conditional Access…
         raise OidcError("entra", _entra_error({"error": error, "error_description": error_description}))
