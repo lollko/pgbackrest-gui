@@ -91,7 +91,7 @@ shellcheck -S warning deploy/*.sh tools/*.sh .github/workflows/*.sh
 ```
 
 - A bug fix needs a test that fails without the fix.
-- Look at UI changes in a browser: `tools/demo.py` shows invented databases,
+- Look at UI changes in a browser: `tools/demo.py` (or Docker) shows invented databases,
   `tools/devserver.py` an empty dashboard (login `admin` / `dev`, localhost only).
 - Use only invented data in tests, examples and screenshots: `example.com`,
   `192.0.2.x`, made-up database names. Never commit real host names, addresses,

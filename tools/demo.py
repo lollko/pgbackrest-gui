@@ -3,7 +3,8 @@
     python tools/demo.py              # http://127.0.0.1:5055, already signed in
     PORT=5056 python tools/demo.py
 
-Linux only, listens on localhost only. Everything lives in a temporary directory
+Linux only; elsewhere use Docker (tools/demo.Dockerfile). There is no login, so it
+listens on localhost unless HOST says otherwise. Everything lives in a temporary directory
 and a stub `pgbackrest` answers from generated data. Used for the screenshots.
 """
 import atexit
@@ -32,6 +33,7 @@ DBS = [('prod-orders',    '192.0.2.11', 820, 900),
        ('test-orders',    '192.0.2.21', 95, 3600),
        ('dev-billing',    '192.0.2.22', 38, 3600)]
 FAILED = ('prod-billing', 3)          # stanza, days ago
+WAL_GAP = ('test-orders', 5, 3)       # stanza, days ago, missing segments
 
 
 def path(*parts):
@@ -56,7 +58,13 @@ def stanza_info(name, size_gb, wal_every, full_dow):
     base = R.randrange(4000, 90000)
     count = (NOW - 120 - t0) // wal_every
     arch = path('repo', 'archive', name, '17-1', 'x')
+    gap = range(0)
+    if name == WAL_GAP[0]:
+        start = count - WAL_GAP[1] * 86400 // wal_every
+        gap = range(start, start + WAL_GAP[2])
     for i in range(count + 1):
+        if i in gap:
+            continue
         seg = seg_name(base + i)
         f = os.path.join(os.path.dirname(arch), seg[:16], f'{seg}-{R.getrandbits(160):040x}.zst')
         os.makedirs(os.path.dirname(f), exist_ok=True)
@@ -213,4 +221,4 @@ def sign_in():
         auth._start_session(auth='local', user='admin', name='admin', hash_mark=auth._local_hash_mark())
 
 
-appmod.app.run(host='127.0.0.1', port=int(os.environ.get('PORT', '5055')), debug=False)
+appmod.app.run(host=os.environ.get('HOST', '127.0.0.1'), port=int(os.environ.get('PORT', '5055')), debug=False)

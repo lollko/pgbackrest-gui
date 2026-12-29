@@ -42,3 +42,12 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -y -q pgbackrest python3-venv
       - run: bash tools/build-release.sh
       - run: bash .github/workflows/install-test.sh dist/pgbrdashboard-*.tar.gz
+
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t pgbackrest-gui-demo -f tools/demo.Dockerfile .
+      - run: docker run -d --rm --name demo -p 127.0.0.1:5055:5055 pgbackrest-gui-demo
+      - run: curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:5055/api/dashboard | grep -q prod-orders
