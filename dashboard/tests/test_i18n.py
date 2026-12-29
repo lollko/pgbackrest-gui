@@ -97,9 +97,10 @@ def test_translations_keep_vue_expressions_tags_and_params():
 # texty, ktoré sa v UI nezobrazujú (logy, výnimky pri štarte, interné)
 NOT_UI = {
     'app.py': ('Chýba povinná premenná',), 'audit.py': ('…',),
-    'auth.py': ('ZABBIX_API_TOKEN', 'neplatný alebo chýbajúci token'),
+    'auth.py': ('ZABBIX_API_TOKEN', 'neplatný alebo chýbajúci token', 'funkčné LDAP prihlásenie'),
     'failures_logic.py': (' pgbackrest hlási:',),        # prekladá sa celá veta {cause} pgbackrest hlási: {msg}
-    'ldap_auth.py': ('LDAP_URL', 'servisný účet LDAP_BIND_DN'),
+    'ldap_auth.py': ('LDAP_URL', 'servisný účet LDAP_BIND_DN', 'kontrola účtu v AD zlyhala'),
+    'oidc_client.py': ('',),                             # všetko len do logu; hlášky pre UI má auth._SSO_ERRORS
     'scheduler_logic.py': ('nikdy nezbehol', 'beží {', ),
     'service_log.py': ('adresár',), 'version.py': ('neznáma',),
 }

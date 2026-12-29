@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.3.0 — sign in with Microsoft
+
+**2026-12-29** — FEATURE
+
+- **FEATURE** — optional sign-in with Microsoft (Entra ID, OpenID Connect with
+  PKCE). It is **off by default** and turned on with `OIDC_ENABLED=1` in
+  `/etc/pgbrdashboard/oidc.env` (template: `deploy/oidc.env.example`); changes
+  apply without a restart. It needs a working Active Directory login: access is
+  still granted by the group `LDAP_ADMIN_GROUP_DN`.
+- **CHORE** — new dependencies: requests, PyJWT, cryptography.
+
 ## v1.2.5 — real logout
 
 **2026-12-28** — SECURITY, CHORE

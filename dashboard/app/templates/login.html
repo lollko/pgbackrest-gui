@@ -61,6 +61,14 @@
             margin-top: 8px; transition: background 0.15s;
         }
         .btn:hover { background: var(--accent2); }
+        .or { display: flex; align-items: center; gap: 10px; margin: 20px 0; font-size: 11px; color: var(--text3); }
+        .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+        .btn-ms {
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            padding: 11px; font-size: 14px; font-weight: 600; color: var(--text); text-decoration: none;
+            border: 1px solid var(--border2); border-radius: var(--radius); transition: border-color 0.15s;
+        }
+        .btn-ms:hover, .btn-ms:focus-visible { border-color: var(--accent); }
     </style>
 </head>
 <body>
@@ -86,6 +94,16 @@
                 {% endif %}
                 <button class="btn" type="submit">{% trans %}Prihlásiť{% endtrans %}</button>
             </form>
+            {% if sso_url %}
+            <div class="or">{% trans %}alebo{% endtrans %}</div>
+            <a class="btn-ms" href="{{ sso_url }}?{{ {'next': request.args.get('next', '')} | urlencode }}">
+                <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true">
+                    <path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/>
+                    <path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/>
+                </svg>
+                {% trans %}Prihlásiť sa cez Microsoft{% endtrans %}
+            </a>
+            {% endif %}
             <div style="margin-top:24px; text-align:center; font-size:12px;">{% include '_lang.html' %}</div>
         </div>
     </div>

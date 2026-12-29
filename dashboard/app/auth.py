@@ -1,4 +1,4 @@
-"""Prihlásenie (session formulár: AD cez LDAPS + núdzový lokálny účet),
+"""Prihlásenie (Microsoft, session formulár: AD cez LDAPS + núdzový lokálny účet),
 Zabbix token a dekorátory pre routy."""
 import functools
 import hmac
@@ -15,6 +15,7 @@ import audit
 import i18n
 import ldap_auth
 import login_guard
+import oidc_client
 import revoked_sessions
 from extensions import client_ip, failed_login, limiter, login_rate_key
 
@@ -51,6 +52,15 @@ if _LDAP_ERRORS:
 elif LDAP_ON:
     log.info("LDAP prihlásenie zapnuté (%s, skupina %s)", ' '.join(ldap_auth.LDAP_URLS),
              ldap_auth.LDAP_ADMIN_GROUP_DN)
+
+
+# Prihlásenie cez Microsoft: Entra ID overí totožnosť, prístup dáva tá
+# istá AD skupina ako pri hesle — bez LDAP preto SSO nejde.
+def sso_on():
+    """Prihlásenie cez Microsoft zapnuté? Prepínač OIDC_ENABLED, mení sa bez reštartu."""
+    return oidc_client.active(LDAP_ON)
+
+
 AUTH_CONFIGURED = LDAP_ON or bool(DASHBOARD_PASSWORD_HASH)
 if not AUTH_CONFIGURED:
     log.warning(
@@ -245,13 +255,90 @@ def login_page():
                      else 'Nesprávne meno alebo heslo.')
     elif request.args.get('expired'):
         error = 'Prístup bol ukončený — účet v AD je vypnutý, zamknutý alebo nemá oprávnenie.'
+    elif request.args.get('sso'):
+        error = _SSO_ERRORS.get(request.args['sso'], _SSO_ERRORS['token'])
     return render_login(error)
 
 
 def render_login(error=None):
     """Prihlasovací formulár s chybou — aj pre odpoveď 429 (app.ratelimit_handler)."""
     return render_template('login.html', error=error, ldap_on=LDAP_ON,
-                           upn_suffix=ldap_auth.LDAP_UPN_SUFFIX)
+                           upn_suffix=ldap_auth.LDAP_UPN_SUFFIX,
+                           sso_url=oidc_client.start_url() if sso_on() else None)
+
+
+# --- prihlásenie cez Microsoft (Entra ID) — postup v oidc_client.py ---
+
+# kód výsledku -> hláška na /login; podrobnosť je len v logu a audite
+_SSO_ERRORS = {
+    'state': 'Prihlásenie cez Microsoft vypršalo alebo bolo prerušené — skús to znova.',
+    'entra': 'Microsoft prihlásenie nepovolil alebo bolo zrušené.',
+    'token': 'Prihlásenie cez Microsoft sa nepodarilo overiť — podrobnosti sú v logu servera.',
+    'unavailable': 'Prihlásenie cez Microsoft je teraz nedostupné — použi meno a heslo.',
+    'ad': 'Active Directory je nedostupné — skús neskôr (alebo núdzový lokálny účet).',
+    'denied': 'Účet nemá prístup do dashboardu.',
+}
+
+
+def _sso_redirect(target):
+    resp = redirect(target)
+    resp.delete_cookie(oidc_client.FLOW_COOKIE, secure=True, httponly=True, samesite='Lax')
+    return resp
+
+
+def _sso_failed(kind):
+    return _sso_redirect(url_for('auth.login_page', sso=kind))
+
+
+@bp.route('/oidc/start')
+def oidc_start():
+    """Presmeruje na prihlásenie u Microsoftu."""
+    if not sso_on():
+        return _sso_failed('unavailable')
+    try:
+        url, flow = oidc_client.begin(safe_next(request.args.get('next')))
+    except oidc_client.OidcError as e:
+        log.error("SSO: začiatok prihlásenia zlyhal: %s", e)
+        return _sso_failed(e.kind)
+    resp = redirect(url)
+    # vlastná cookie, nie session: tú by zmazala iná karta s vypršaným prihlásením
+    resp.set_cookie(oidc_client.FLOW_COOKIE, flow, max_age=oidc_client.FLOW_TTL_S,
+                    secure=True, httponly=True, samesite='Lax')
+    return resp
+
+
+@bp.route('/oidc/callback')
+def oidc_callback():
+    """Návrat od Microsoftu: overí totožnosť, prístup dá členstvo v AD skupine.
+    Session je rovnaká ako pri AD hesle vrátane priebežnej kontroly účtu."""
+    if not sso_on():
+        return _sso_failed('unavailable')
+    args = request.args
+    try:
+        upn, target = oidc_client.complete(
+            request.cookies.get(oidc_client.FLOW_COOKIE), args.get('state', ''), args.get('code', ''),
+            args.get('error', ''), args.get('error_description', ''))
+    except oidc_client.OidcError as e:
+        log.warning("SSO: prihlásenie z %s zlyhalo (%s): %s", client_ip(), e.kind, e)
+        if e.kind != 'state':          # state = stará karta alebo cudzí odkaz, nie pokus o prihlásenie
+            audit.record('auth.login', 'denied', user='', auth='ldap', method='microsoft', message=str(e))
+        return _sso_failed(e.kind)
+    try:
+        who = ldap_auth.authenticate_sso(upn)
+    except ldap_auth.LdapUnavailable as e:
+        log.error("LDAP nedostupné pri prihlásení cez Microsoft %r: %s", upn[:64], e)
+        audit.record('auth.login', 'error', user=upn[:64], auth='ldap', method='microsoft',
+                     message='AD nedostupné')
+        return _sso_failed('ad')
+    if not who:
+        log.warning("SSO: %r overený v Entra ID, ale bez prístupu (AD skupina, vypnutý, zamknutý)", upn[:64])
+        audit.record('auth.login', 'denied', user=upn[:64], auth='ldap', method='microsoft')
+        login_guard.failed()
+        return _sso_failed('denied')
+    _start_session(auth='ldap', user=who['user'], name=who['name'], dn=who['dn'], checked_at=time.time())
+    log.info("Prihlásenie %s (Microsoft) z %s", who['user'], client_ip())
+    audit.record('auth.login', 'ok', method='microsoft')
+    return _sso_redirect(safe_next(target))
 
 
 @bp.route('/logout')

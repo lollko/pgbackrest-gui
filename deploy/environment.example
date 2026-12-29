@@ -34,6 +34,9 @@ ZABBIX_ALLOW_QUERY_TOKEN=0
 # How often the account is re-checked during a session (disabled / locked / removed from the group)
 #LDAP_RECHECK_S=600
 #LDAP_TIMEOUT=5
+# "Sign in with Microsoft" (Entra ID) is off by default. It has its own file, see
+# deploy/oidc.env.example. A different path to that file:
+#OIDC_CONFIG_FILE=/etc/pgbrdashboard/oidc.env
 # Login lifetime in hours, counted from the login (activity does not extend it)
 #SESSION_LIFETIME_H=12
 

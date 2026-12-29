@@ -164,6 +164,17 @@ def _user_bind(dn, password):
 
 
 # --- verejné API ---
+def _find_member(upn):
+    """Aktívny člen skupiny podľa UPN -> dict(user, dn, name), inak None."""
+    found = _service_search(LDAP_BASE_DN, _active_admin_filter(f'(userPrincipalName={escape_filter(upn)})'),
+                            'subtree', ['displayName', 'sAMAccountName'])
+    if len(found) != 1:                    # neexistuje / vypnutý / nie je admin (neprezrádzame ktoré)
+        return None
+    attrs = found[0]['attributes']
+    name = attrs.get('displayName') or attrs.get('sAMAccountName') or upn
+    return {'user': upn, 'dn': found[0]['dn'], 'name': name if isinstance(name, str) else str(name)}
+
+
 def authenticate(username, password):
     """-> dict(user, dn, name) pri úspechu, None pri zlom mene/hesle/nečlenovi.
     LdapUnavailable, keď AD nie je dostupné."""
@@ -172,16 +183,22 @@ def authenticate(username, password):
     # a vráti ÚSPECH — bez tejto kontroly by sa dalo prihlásiť bez hesla.
     if not upn or not password or len(password) > MAX_PASSWORD:
         return None
-    found = _service_search(LDAP_BASE_DN, _active_admin_filter(f'(userPrincipalName={escape_filter(upn)})'),
-                            'subtree', ['displayName', 'sAMAccountName'])
-    if len(found) != 1:                    # neexistuje / vypnutý / nie je admin (neprezrádzame ktoré)
+    who = _find_member(upn)
+    return who if who and _user_bind(who['dn'], password) else None
+
+
+def authenticate_sso(upn):
+    """Účet, ktorého totožnosť už overil Microsoft (oidc_client) — bez hesla, inak
+    rovnaké podmienky ako authenticate(). Zámok a expirované heslo tu neodhalí
+    bind, preto still_allowed()."""
+    upn = normalize_username(upn)
+    who = _find_member(upn) if upn else None
+    if not who:
         return None
-    dn = found[0]['dn']
-    if not _user_bind(dn, password):
-        return None
-    attrs = found[0]['attributes']
-    name = attrs.get('displayName') or attrs.get('sAMAccountName') or upn
-    return {'user': upn, 'dn': dn, 'name': name if isinstance(name, str) else str(name)}
+    allowed = still_allowed(who['dn'])
+    if allowed is None:
+        raise LdapUnavailable('kontrola účtu v AD zlyhala')
+    return who if allowed else None
 
 
 def still_allowed(dn):

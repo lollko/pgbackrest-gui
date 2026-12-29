@@ -28,6 +28,10 @@ TEMPLATES = {
         'user@domain',
     'Heslo':
         'Password',
+    'alebo':
+        'or',
+    'Prihlásiť sa cez Microsoft':
+        'Sign in with Microsoft',
     'Prihlásiť':
         'Sign in',
     'Skúsiť znova':
@@ -692,6 +696,16 @@ SERVER = {
         'Sign-in is required',
     'Prístup bol ukončený — účet v AD je vypnutý, zamknutý alebo nemá oprávnenie.':
         'Access was ended — the AD account is disabled, locked or has no permission.',
+    'Prihlásenie cez Microsoft vypršalo alebo bolo prerušené — skús to znova.':
+        'Microsoft sign-in expired or was interrupted — try again.',
+    'Microsoft prihlásenie nepovolil alebo bolo zrušené.':
+        'Microsoft did not allow the sign-in or it was cancelled.',
+    'Prihlásenie cez Microsoft sa nepodarilo overiť — podrobnosti sú v logu servera.':
+        'Microsoft sign-in could not be verified — see the server log for details.',
+    'Prihlásenie cez Microsoft je teraz nedostupné — použi meno a heslo.':
+        'Microsoft sign-in is unavailable right now — use your username and password.',
+    'Účet nemá prístup do dashboardu.':
+        'This account has no access to the dashboard.',
     'Active Directory je nedostupné — skús neskôr (alebo núdzový lokálny účet).':
         'Active Directory is unavailable — try again later (or use the local emergency account).',
     'Nesprávne meno alebo heslo, alebo účet nemá prístup.':

@@ -38,7 +38,8 @@ All data in the screenshots is invented.
   — the dashboard only displays restore commands, it never runs them
 - Reasons for failed runs, maintenance mode, SLA report with CSV export
 - Repository capacity history and estimate
-- Local account or Active Directory (LDAPS) login, audit log, rate limiting
+- Local account or Active Directory (LDAPS) login, optional sign-in with Microsoft
+  (Entra ID), audit log, rate limiting
 - Zabbix 7.4 template with low-level discovery
 - English and Slovak interface
 
@@ -74,10 +75,10 @@ Download the package and its `.sha256` file from
 [Releases](https://github.com/lollko/pgbackrest-gui/releases), then:
 
 ```bash
-sha256sum -c pgbrdashboard-1.2.0.tar.gz.sha256
-mkdir pgbrdashboard-1.2.0
-tar xzf pgbrdashboard-1.2.0.tar.gz -C pgbrdashboard-1.2.0
-sudo bash pgbrdashboard-1.2.0/deploy/install.sh
+sha256sum -c pgbrdashboard-1.3.0.tar.gz.sha256
+mkdir pgbrdashboard-1.3.0
+tar xzf pgbrdashboard-1.3.0.tar.gz -C pgbrdashboard-1.3.0
+sudo bash pgbrdashboard-1.3.0/deploy/install.sh
 ```
 
 The installer asks for the admin password, generates the secrets, installs
@@ -87,6 +88,14 @@ Put a TLS reverse proxy in front of port 8080. Session cookies are HTTPS-only by
 default; see `SESSION_COOKIE_SECURE`, `ALLOWED_HOSTS` and `TRUSTED_PROXIES` in
 [`deploy/environment.example`](deploy/environment.example), which documents all
 common settings.
+
+### Sign in with Microsoft
+
+Off by default. It needs a working Active Directory login: Microsoft confirms who
+the user is, the AD group still decides who has access. Fill in
+[`deploy/oidc.env.example`](deploy/oidc.env.example), save it as
+`/etc/pgbrdashboard/oidc.env` and set `OIDC_ENABLED=1`. Setting it to `0` turns it
+off again, without a restart.
 
 ### Backup plans
 
@@ -124,7 +133,7 @@ Run `bash deploy/setup-server.sh` once as root. It creates the unprivileged
 version, checks its health and rolls back on failure:
 
 ```bash
-sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.2.5.tar.gz
+sudo -u pbr-deploy /opt/pgbrdashboard/deploy.sh --update /tmp/pgbrdashboard-1.3.0.tar.gz
 ```
 
 ## Stanza environments
@@ -160,7 +169,7 @@ pip-compile --generate-hashes --allow-unsafe --strip-extras requirements-dev.in
 ### Release
 
 Update `dashboard/VERSION` and `CHANGELOG.md`, then push a matching tag
-(`v1.2.5`). GitHub Actions tests the installation, upgrade and rollback on a
+(`v1.3.0`). GitHub Actions tests the installation, upgrade and rollback on a
 clean machine and publishes the package.
 
 ## License

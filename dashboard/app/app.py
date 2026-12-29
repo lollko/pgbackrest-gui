@@ -38,6 +38,7 @@ app.logger.setLevel(logging.INFO)
 # len ak logger ešte žiadny nemá.
 service_log.attach(app.logger, 'app.log')
 service_log.attach(audit.log, 'app.log')
+auth.sso_on()        # stav prihlásenia cez Microsoft do logu hneď pri štarte
 
 
 # --- Povinná konfigurácia ---

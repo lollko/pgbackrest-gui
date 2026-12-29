@@ -10,4 +10,8 @@ gunicorn==27.0.1
 # AD prihlásenie (LDAPS). pyasn1 < 0.6.4: PYSEC-2026-3455..3457,
 # < 0.6.5: CVE-2026-119194..119197
 ldap3==2.9.1
+# prihlásenie cez Microsoft (oidc_client.py): HTTPS na Entra ID, overenie id_tokenu
+requests==2.34.2
+PyJWT==2.15.1
+cryptography==51.0.1
 pyasn1==0.6.5
